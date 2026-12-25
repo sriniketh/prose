@@ -21,10 +21,14 @@
 #-renamesourcefileattribute SourceFile
 
 -assumenosideeffects class timber.log.Timber* {
-    public static *** v(...);
-    public static *** d(...);
-    public static *** i(...);
-    public static *** w(...);
-    public static *** e(...);
-    public static *** wtf(...);
+    public *** v(...);
+    public *** d(...);
+    public *** i(...);
+    public *** w(...);
+    public *** e(...);
+    public *** wtf(...);
+}
+
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
 }
