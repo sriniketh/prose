@@ -1,7 +1,6 @@
 package com.sriniketh.prose
 
 import android.content.Context
-import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,7 +10,6 @@ import androidx.compose.ui.test.performClick
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.sriniketh.core_db.BookDatabase
 import com.sriniketh.core_db.entity.BookEntity
 import kotlinx.coroutines.runBlocking
@@ -80,10 +78,15 @@ class ProseAppScreenNavigationTest {
     @Test
     fun whenBackIsPressedFromSearchScreenThenBookshelfScreenIsDisplayedAgain() {
         composeTestRule.onNodeWithContentDescription("search for a book button").performClick()
+        composeTestRule.onNodeWithTag("SearchBookClearButton").assertIsDisplayed()
+
+        pressBack()
+        composeTestRule.onNodeWithTag("SearchBookClearButton").assertDoesNotExist()
         composeTestRule.onNodeWithTag("SearchBookTextField").assertIsDisplayed()
 
-        pressSystemBackUntilBookshelfIsDisplayed()
-
+        pressBack()
+        composeTestRule.onNodeWithTag("SearchBookTextField").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Bookshelf").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("search for a book button").assertIsDisplayed()
     }
 
@@ -113,22 +116,9 @@ class ProseAppScreenNavigationTest {
         composeTestRule.onNodeWithTag("BookItem_$seededBookId").assertIsDisplayed()
     }
 
-    /**
-     * The search screen's `SearchBar` auto-focuses and opens its IME/expanded state on entry, so
-     * a single system back press only dismisses the keyboard/collapses focus — how many presses
-     * it takes before the event reaches the `NavController` is IME/SDK state, not app behavior,
-     * so this polls with a timeout (like [composeTestRule.waitUntil] above) instead of a fixed
-     * press count.
-     */
-    private fun pressSystemBackUntilBookshelfIsDisplayed(timeoutMillis: Long = 5_000) {
-        composeTestRule.waitUntil(timeoutMillis = timeoutMillis) {
-            val isBookshelfDisplayed =
-                runCatching { composeTestRule.onNodeWithText("Bookshelf").assertIsDisplayed() }.isSuccess
-            if (!isBookshelfDisplayed) {
-                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                composeTestRule.waitForIdle()
-            }
-            isBookshelfDisplayed
+    private fun pressBack() {
+        composeTestRule.runOnUiThread {
+            composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
         }
     }
 }
