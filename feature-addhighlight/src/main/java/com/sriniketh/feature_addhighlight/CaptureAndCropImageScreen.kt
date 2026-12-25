@@ -1,6 +1,5 @@
 package com.sriniketh.feature_addhighlight
 
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +26,6 @@ fun CaptureAndCropImageScreen(
     goBack: () -> Unit
 ) {
     val captureAndCropImageScreenState: CaptureAndCropImageScreenState by viewModel.screenState.collectAsStateWithLifecycle()
-    val rotatedBitmap: Bitmap? by viewModel.rotatedBitmap.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -66,16 +64,16 @@ fun CaptureAndCropImageScreen(
         is CaptureAndCropImageScreenState.CropImage -> {
             CropImageScreen(
                 modifier = modifier,
-                imageUri = screenState.imageUri,
-                rotatedBitmap = rotatedBitmap,
+                photo = screenState.photo,
+                isSaving = screenState.isSaving,
                 onImageCropped = { croppedBitmap -> viewModel.onImageCropped(croppedBitmap) },
-                onImageLoadFailed = { viewModel.onImageLoadFailed() },
+                onRetakePhoto = { viewModel.onRetakePhoto() },
                 snackbarHostState = snackbarHostState
             )
         }
 
         is CaptureAndCropImageScreenState.ImageCapturedAndCropped -> {
-            onImageCaptured(screenState.imageUri)
+            onImageCaptured(screenState.croppedImageUri)
         }
     }
 }

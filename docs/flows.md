@@ -139,21 +139,22 @@ Steps ([`CaptureAndCropImageViewModel`](../feature-addhighlight/src/main/java/co
 1. **CaptureImage** — a `TakePicture` activity-result launcher writes the photo into the temp
    FileProvider URI. On success the screen calls `viewModel.onImageCaptured()`, advancing to
    `CropImage`; on cancel/failure it calls `goBack()`.
-2. **CropImage** — entering this state kicks off `GetRotatedBitmapUseCase(imageUri)` (EXIF-aware
-   rotation, off Main via `@IoDispatcher`); [`CropImageScreen`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/CropImageScreen.kt)
-   (Cropify) then lets the user crop. A successful crop calls `viewModel.onImageCropped(bitmap)`,
-   which writes the bitmap back to the temp URI via `SaveCroppedImageUseCase` (also off Main) and
-   only then advances state. If the write fails, or Cropify fails to load the image at all
-   (`onFailedToLoadImage`), the ViewModel emits `CaptureAndCropImageEffect.ShowMessage` (a snackbar)
-   instead of silently advancing — the user stays on the crop screen and can retry.
+2. **CropImage** — entering this state runs `GetRotatedBitmapUseCase(imageUri)` (EXIF-aware rotation,
+   off Main via `@IoDispatcher`). [`CropImageScreen`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/CropImageScreen.kt)
+   renders the state's `CropPhoto`: a progress bar while `Loading`, Cropify once `Loaded`, or an error
+   with a **Retake photo** button on `LoadFailed`, which returns to `CaptureImage` and relaunches the
+   camera. A crop calls `viewModel.onImageCropped(bitmap)`, which sets `isSaving` (disabling the crop
+   button and ignoring further crops) and writes the bitmap to a *new* temp file via
+   `SaveCroppedImageUseCase` (also off Main). The original photo is never overwritten, so if the write
+   fails the partial file is deleted, `CaptureAndCropImageEffect.ShowMessage` shows a snackbar, and the
+   user can crop again.
 3. **ImageCapturedAndCropped** — the screen invokes its `onImageCaptured(uri)` callback; the
    navigation layer ([`ProseAppScreen.kt`](../app/src/main/java/com/sriniketh/prose/ProseAppScreen.kt))
    URL-encodes the URI and navigates to `save_highlight_from_uri/{bookId}/{encodedUri}`.
-4. **Cleanup** — `onCleared()` deletes the temp file *unless* the flow completed
-   (`ImageCapturedAndCropped`), so abandoned captures don't leak files. The delete runs suspend, off
-   Main, on a short-lived `CoroutineScope(SupervisorJob() + ioDispatcher)` (since `viewModelScope` is
-   already cancelled by the time `onCleared()` runs). The completed file is handed off to the next
-   screen, which deletes it after OCR.
+4. **Cleanup** — `onCleared()` always deletes the original photo, off Main, on a short-lived
+   `CoroutineScope(SupervisorJob() + ioDispatcher)` (since `viewModelScope` is already cancelled by the
+   time `onCleared()` runs). The cropped file is handed off to the next screen, which deletes it after
+   OCR.
 
 ### 5b. OCR & save
 

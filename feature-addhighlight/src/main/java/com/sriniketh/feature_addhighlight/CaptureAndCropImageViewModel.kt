@@ -42,54 +42,58 @@ class CaptureAndCropImageViewModel @Inject constructor(
         MutableStateFlow(CaptureAndCropImageScreenState.CaptureImage(imageUri))
     internal val screenState: StateFlow<CaptureAndCropImageScreenState> = _screenState.asStateFlow()
 
-    private val _rotatedBitmap = MutableStateFlow<Bitmap?>(null)
-    internal val rotatedBitmap: StateFlow<Bitmap?> = _rotatedBitmap.asStateFlow()
-
     private val _effects = Channel<CaptureAndCropImageEffect>(Channel.BUFFERED)
     internal val effects: Flow<CaptureAndCropImageEffect> = _effects.receiveAsFlow()
 
     internal fun onImageCaptured() {
-        _screenState.update { CaptureAndCropImageScreenState.CropImage(imageUri) }
-        loadRotatedBitmap()
-    }
-
-    private fun loadRotatedBitmap() {
+        _screenState.update { CaptureAndCropImageScreenState.CropImage() }
         viewModelScope.launch {
-            val bitmap = getRotatedBitmapUseCase(imageUri)
-            _rotatedBitmap.update { bitmap }
+            val photo = getRotatedBitmapUseCase(imageUri)?.let { CropPhoto.Loaded(it) } ?: CropPhoto.LoadFailed
+            _screenState.update { CaptureAndCropImageScreenState.CropImage(photo) }
         }
     }
 
+    internal fun onRetakePhoto() {
+        _screenState.update { CaptureAndCropImageScreenState.CaptureImage(imageUri) }
+    }
+
     internal fun onImageCropped(croppedBitmap: Bitmap) {
+        val cropState = _screenState.value as? CaptureAndCropImageScreenState.CropImage ?: return
+        if (cropState.isSaving) return
+        _screenState.update { cropState.copy(isSaving = true) }
         viewModelScope.launch {
-            val saved = saveCroppedImageUseCase(imageUri, croppedBitmap)
-            if (saved) {
-                _screenState.update { CaptureAndCropImageScreenState.ImageCapturedAndCropped(imageUri) }
+            val croppedImageUri = saveCroppedImageUseCase(croppedBitmap)
+            if (croppedImageUri != null) {
+                _screenState.update { CaptureAndCropImageScreenState.ImageCapturedAndCropped(croppedImageUri) }
             } else {
+                _screenState.update { cropState }
                 _effects.trySend(CaptureAndCropImageEffect.ShowMessage(R.string.crop_image_error_message))
             }
         }
     }
 
-    internal fun onImageLoadFailed() {
-        _effects.trySend(CaptureAndCropImageEffect.ShowMessage(R.string.crop_image_error_message))
-    }
-
     override fun onCleared() {
-        if (screenState.value !is CaptureAndCropImageScreenState.ImageCapturedAndCropped) {
-            CoroutineScope(SupervisorJob() + ioDispatcher).launch {
-                fileSource.deleteFile(imageUri)
-            }
-            savedStateHandle.remove<Uri>("imageUri")
+        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
+            fileSource.deleteFile(imageUri)
         }
+        savedStateHandle.remove<Uri>("imageUri")
         super.onCleared()
     }
 }
 
 internal sealed interface CaptureAndCropImageScreenState {
     data class CaptureImage(val imageUri: Uri) : CaptureAndCropImageScreenState
-    data class CropImage(val imageUri: Uri) : CaptureAndCropImageScreenState
-    data class ImageCapturedAndCropped(val imageUri: Uri) : CaptureAndCropImageScreenState
+    data class CropImage(
+        val photo: CropPhoto = CropPhoto.Loading,
+        val isSaving: Boolean = false
+    ) : CaptureAndCropImageScreenState
+    data class ImageCapturedAndCropped(val croppedImageUri: Uri) : CaptureAndCropImageScreenState
+}
+
+internal sealed interface CropPhoto {
+    data object Loading : CropPhoto
+    data class Loaded(val bitmap: Bitmap) : CropPhoto
+    data object LoadFailed : CropPhoto
 }
 
 internal sealed interface CaptureAndCropImageEffect {
