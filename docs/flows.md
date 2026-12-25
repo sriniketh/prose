@@ -12,7 +12,7 @@ flow.
 ```
 ProseApplication (@HiltAndroidApp, plants Timber in debug)
   → MainActivity (@AndroidEntryPoint, enableEdgeToEdge, AppTheme)
-    → ProseAppScreen  (SharedTransitionLayout + NavHost, start = "bookshelf")
+    → ProseAppScreen  (SharedTransitionLayout + NavHost, start = Bookshelf)
 ```
 
 - [`ProseApplication.kt`](../app/src/main/java/com/sriniketh/prose/ProseApplication.kt) initializes
@@ -45,7 +45,7 @@ Details:
   reset.
 - DB errors map to `Result.failure` (caught in the repository's `.catch`) → `getallbooks` error
   snackbar.
-- Tapping a book navigates to `view_highlights/{bookId}`; the FAB navigates to `search`.
+- Tapping a book navigates to `ViewHighlights(bookId)`; the FAB navigates to `Search`.
 
 ---
 
@@ -71,7 +71,7 @@ Details ([`SearchBookViewModel`](../feature-searchbooks/src/main/java/com/srinik
   older query is cancelled, so a slow earlier response can never overwrite newer results (the
   search-as-you-type race condition this design fixes).
 - `resetSearch()` emits `SearchAction.Clear`, restoring the empty state.
-- Tapping a result navigates to `book_info/{bookId}`.
+- Tapping a result navigates to `BookInfo(bookId)`.
 
 ---
 
@@ -115,8 +115,8 @@ Actions are dispatched through `processAction(ViewHighlightsAction)`
 - **Camera permission denied** → `permission_denied` snackbar. The screen's camera-permission
   launcher requests `CAMERA`; on grant it navigates into the capture flow, on deny it dispatches the
   denied action.
-- Adding a highlight navigates to `capture_and_crop_image/{bookId}`; editing one navigates to
-  `save_highlight_from_highlight_id/{bookId}/{highlightId}`.
+- Adding a highlight navigates to `CaptureAndCropImage(bookId)`; editing one navigates to
+  `SaveHighlightFromHighlightId(bookId, highlightId)`.
 
 ---
 
@@ -127,7 +127,7 @@ This is the most involved flow and spans two ViewModels and three navigation des
 ### 5a. Capture & crop
 
 ```
-capture_and_crop_image/{bookId}
+CaptureAndCropImage(bookId)
   → CaptureAndCropImageScreen + CaptureAndCropImageViewModel
       imageUri = FileSource.createNewFile("<uuid>.jpg")
                  (cacheDir file, exposed via FileProvider; stored in SavedStateHandle)
@@ -150,7 +150,8 @@ Steps ([`CaptureAndCropImageViewModel`](../feature-addhighlight/src/main/java/co
    user can crop again.
 3. **ImageCapturedAndCropped** — the screen invokes its `onImageCaptured(uri)` callback; the
    navigation layer ([`ProseAppScreen.kt`](../app/src/main/java/com/sriniketh/prose/ProseAppScreen.kt))
-   URL-encodes the URI and navigates to `save_highlight_from_uri/{bookId}/{encodedUri}`.
+   navigates to `SaveHighlightFromUri(bookId, uri.toString())`, and Navigation Compose URL-encodes
+   the URI string for the type-safe route.
 4. **Cleanup** — `onCleared()` always deletes the original photo, off Main, on a short-lived
    `CoroutineScope(SupervisorJob() + ioDispatcher)` (since `viewModelScope` is already cancelled by the
    time `onCleared()` runs). The cropped file is handed off to the next screen, which deletes it after
@@ -159,7 +160,7 @@ Steps ([`CaptureAndCropImageViewModel`](../feature-addhighlight/src/main/java/co
 ### 5b. OCR & save
 
 ```
-save_highlight_from_uri/{bookId}/{uri}
+SaveHighlightFromUri(bookId, uri)
   → EditAndSaveHighlightScreen(uri) + EditAndSaveHighlightViewModel
       processImageForHighlightText(uri):
         → TextAnalyzer.analyzeImage(uri)        (ML Kit on-device Latin OCR)
@@ -173,7 +174,7 @@ save_highlight_from_uri/{bookId}/{uri}
       → HighlightsRepository.insertHighlightIntoDb
           → HighlightDao.insertHighlight(highlight.asHighlightEntity())  (onConflict = REPLACE)
       timestamp = FormatCurrentDateTimeUseCase(DateTimeSource.now())
-  → Effect.HighlightSaved → goBack to view_highlights/{bookId}
+  → Effect.HighlightSaved → goBack to ViewHighlights(bookId)
 ```
 
 Details:
@@ -186,7 +187,7 @@ Details:
 ### 5c. Edit an existing highlight
 
 ```
-save_highlight_from_highlight_id/{bookId}/{highlightId}
+SaveHighlightFromHighlightId(bookId, highlightId)
   → EditAndSaveHighlightViewModel.loadHighlightText(highlightId)
       → HighlightsRepository.loadHighlightFromDb → HighlightDao.getHighlightById
   ← prefilled text + screen title switches to "edit"; original savedOnTimestamp is preserved
