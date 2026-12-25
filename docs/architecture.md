@@ -158,7 +158,7 @@ Hilt wires everything. Conventions:
 |-------------|------------------|
 | [`NetworkModule`](../core-network/src/main/java/com/sriniketh/prose/core_network/di/NetworkModule.kt) | `Retrofit`/`BooksApi` (singleton), `BooksRemoteDataSource` |
 | [`DatabaseModule`](../core-db/src/main/java/com/sriniketh/core_db/dagger/DatabaseModule.kt) | `BookDatabase` (singleton), `BookDao`, `HighlightDao` |
-| [`DataModule`](../core-data/impl/src/main/java/com/sriniketh/core_data/impl/di/DataModule.kt) | `BooksRepository`, `HighlightsRepository`, IO `CoroutineDispatcher` |
+| [`DataModule`](../core-data/impl/src/main/java/com/sriniketh/core_data/impl/di/DataModule.kt) | `BooksRepository`, `HighlightsRepository`, `@IoDispatcher`-qualified `CoroutineDispatcher` |
 | [`PlatformModule`](../core-platform/src/main/java/com/sriniketh/core_platform/dagger/PlatformModule.kt) | `DateTimeSource`, `java.time.Clock` |
 | [`AppModule`](../app/src/main/java/com/sriniketh/prose/dagger/AppModule.kt) | `FileSource` → `FileSourceImpl` |
 | [`TextAnalysisModule`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/dagger/TextAnalysisModule.kt) | `TextAnalyzer` → `TextAnalyzerImpl` |
@@ -167,13 +167,19 @@ Hilt wires everything. Conventions:
 > in `app` ([`FileSourceImpl`](../app/src/main/java/com/sriniketh/prose/files/FileSourceImpl.kt)),
 > because the implementation needs `FileProvider` + the app's `packageName`/authority. `core-data:api`
 > depends only on the interface. `DateTimeSource`, by contrast, is implemented and bound inside
-> `core-platform`.
+> `core-platform`. `FileSource.writeToFile`/`deleteFile` are `suspend` and dispatch onto the
+> `@IoDispatcher` `CoroutineDispatcher` inside `FileSourceImpl`, so callers never do disk I/O on Main.
 >
 > **Note — `core-data:impl` and Hilt aggregation.** Feature modules depend only on `core-data:api`,
 > so nothing pulls `core-data:impl` (and its `DataModule`) into the app's dependency graph
 > transitively. `app/build.gradle.kts` declares `implementation(project(":core-data:impl"))`
 > explicitly so Hilt's aggregating component in `app` sees the `BooksRepository`/`HighlightsRepository`
 > bindings.
+>
+> **Note — `@IoDispatcher` qualifier.** The qualifier annotation itself lives in `core-platform`
+> ([`IoDispatcher`](../core-platform/src/main/java/com/sriniketh/core_platform/dagger/IoDispatcher.kt))
+> so every module that depends on `core-platform` can inject the dispatcher, even ones (like `app`)
+> that don't use `core-data:api`; the binding itself is provided by `core-data:impl`'s `DataModule`.
 
 The application class [`ProseApplication`](../app/src/main/java/com/sriniketh/prose/ProseApplication.kt)
 is `@HiltAndroidApp` and plants a Timber `DebugTree` in debug builds.
