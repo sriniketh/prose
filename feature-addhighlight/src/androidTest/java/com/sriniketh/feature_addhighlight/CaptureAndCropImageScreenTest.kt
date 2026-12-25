@@ -23,7 +23,7 @@ class CaptureAndCropImageScreenTest {
 
 	@Test
 	fun whenCropImageStateIsDisplayedThenCropScreenIsShown() {
-		val screenState = CaptureAndCropImageScreenState.CropImage(mockUri)
+		val screenState = CaptureAndCropImageScreenState.CropImage()
 
 		composeTestRule.setContent {
 			AppTheme {
@@ -66,8 +66,10 @@ class CaptureAndCropImageScreenTest {
 
 			is CaptureAndCropImageScreenState.CropImage -> {
 				CropImageScreen(
-					imageUri = screenState.imageUri,
-					onImageCropped = onImageCropped
+					photo = screenState.photo,
+					isSaving = screenState.isSaving,
+					onImageCropped = { onImageCropped() },
+					onRetakePhoto = {}
 				)
 			}
 
