@@ -4,6 +4,12 @@
 # (generated with `./gradlew detektBaseline`); this file only tunes rules that
 # don't fit this codebase's conventions.
 
+complexity:
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+
 naming:
   FunctionNaming:
     ignoreAnnotated: ['Composable']

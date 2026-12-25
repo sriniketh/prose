@@ -21,6 +21,7 @@ way, and the AGP 9 constraints that dictate how the plugins are written.
 - [Which module applies what](#which-module-applies-what)
 - [Coverage reporting](#coverage-reporting)
 - [Screenshot tests](#screenshot-tests)
+- [Static analysis](#static-analysis)
 - [AGP 9 constraints](#agp-9-constraints)
 - [How the pieces fit](#how-the-pieces-fit)
 - [Adding a new module](#adding-a-new-module)
@@ -240,11 +241,9 @@ every library. `configureAndroidCommon(extension)` sets `compileSdk`, `defaultCo
 `testInstrumentationRunner`, `buildTypes["debug"].enableAndroidTestCoverage = true`,
 `buildTypes["release"]`'s `isMinifyEnabled = false` + ProGuard files
 (`proguard-android-optimize.txt` + the module's own `proguard-rules.pro`), and a `lint` block
-(`abortOnError = true`, `baseline = file("lint-baseline.xml")`) resolved against each module's own
-directory. A module that needs different lint behavior (e.g. `app` disabling `GradleDependency`,
-`NewerVersionAvailable`, and `OldTargetApi`, which Renovate already covers) layers a second `lint { }`
-call in its own `build.gradle.kts` — AGP merges repeated calls into the same `Lint` object rather than
-replacing it.
+(see [Static analysis](#static-analysis)). A module that needs different lint behavior layers a second
+`lint { }` call in its own `build.gradle.kts` — AGP merges repeated calls into the same `Lint` object
+rather than replacing it.
 
 The property-access style (`defaultConfig.apply { }`, `buildTypes.getByName(…)`) is required, not
 stylistic — see [constraint 3](#3-commonextension-exposes-defaultconfig-and-buildtypes-as-properties-only).
@@ -340,6 +339,29 @@ Known rendering gaps: layoutlib can't fetch Google Fonts, so text renders in the
 rather than Noto Serif. Coil never loads network images, so thumbnails show `gradientPlaceholder()`.
 `feature-addhighlight`'s `CropImageScreen` has no screenshot test: it decodes a real camera-image
 `Uri` through `ContentResolver` and Cropify, which layoutlib has no way to supply.
+
+---
+
+## Static analysis
+
+CI's `static-analysis` job runs `./gradlew ktlintCheck detekt lint`. ktlint and detekt are applied to
+every module by the root [`build.gradle.kts`](../build.gradle.kts); Android Lint is configured in
+`AndroidConfig.kt`.
+
+| Tool | Configuration | Baseline |
+|---|---|---|
+| ktlint | [`.editorconfig`](../.editorconfig): `android_studio` style, 120 columns, composables exempt from function naming | None. Fix violations with `./gradlew ktlintFormat` |
+| detekt | [`config/detekt/detekt.yml`](../config/detekt/detekt.yml) on top of detekt's defaults | `<module>/config/detekt/baseline.xml`, regenerated with `./gradlew detektBaseline` |
+| Android Lint | `warningsAsErrors = true`; `AndroidGradlePluginVersion`, `GradleDependency` and `NewerVersionAvailable` are disabled because Renovate covers them | `<module>/lint-baseline.xml`, used only if the file exists |
+
+ktlint tasks are excluded from the Gradle build cache: their results embed absolute paths, which leak
+between checkouts sharing a cache, and a cached `ktlintFormat` does not rewrite the sources. The three naming rules disabled for `Navigation.kt` in `.editorconfig` cover its existing
+route object and argument names.
+
+A new module needs no baseline files. AGP fails the build when a configured lint baseline is missing,
+so `AndroidConfig.kt` sets `baseline` only when `lint-baseline.xml` is present.
+To baseline an issue in a module that has no baseline yet, create `lint-baseline.xml` containing
+`<issues />` and run `./gradlew :<module>:updateLintBaseline`; without the file the task writes nothing.
 
 ---
 

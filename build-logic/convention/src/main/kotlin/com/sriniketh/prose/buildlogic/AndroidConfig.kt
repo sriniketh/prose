@@ -26,7 +26,9 @@ internal fun Project.configureAndroidCommon(extension: CommonExtension) {
 
         lint.apply {
             abortOnError = true
-            baseline = file("lint-baseline.xml")
+            warningsAsErrors = true
+            disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+            file("lint-baseline.xml").takeIf { it.exists() }?.let { baseline = it }
         }
     }
 }

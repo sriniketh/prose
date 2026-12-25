@@ -20,7 +20,10 @@ subprojects {
 
     extensions.configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> {
         version.set(ktlintToolVersion)
-        baseline.set(file("$projectDir/config/ktlint/baseline.xml"))
+    }
+
+    tasks.withType<org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask>().configureEach {
+        outputs.doNotCacheIf("ktlint results embed absolute paths and skip rewriting sources") { true }
     }
 
     extensions.configure<io.gitlab.arturbosch.detekt.extensions.DetektExtension> {
