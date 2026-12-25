@@ -4,6 +4,12 @@
 # (generated with `./gradlew detektBaseline`); this file only tunes rules that
 # don't fit this codebase's conventions.
 
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  PackageNaming:
+    packagePattern: '[a-z]+(\.[a-z][A-Za-z0-9_]*)*'
+
 style:
   MagicNumber:
     active: false

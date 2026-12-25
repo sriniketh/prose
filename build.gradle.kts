@@ -20,7 +20,6 @@ subprojects {
 
     extensions.configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> {
         version.set(ktlintToolVersion)
-        android.set(true)
         baseline.set(file("$projectDir/config/ktlint/baseline.xml"))
     }
 
