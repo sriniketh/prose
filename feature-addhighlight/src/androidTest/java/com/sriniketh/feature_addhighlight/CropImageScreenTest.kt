@@ -14,38 +14,38 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CropImageScreenTest {
 
-	@get:Rule
-	val composeTestRule = createComposeRule()
+    @get:Rule
+    val composeTestRule = createComposeRule()
 
-	private val mockUri = Uri.parse("content://test.jpg")
+    private val mockUri = Uri.parse("content://test.jpg")
 
-	@Test
-	fun whenScreenIsDisplayedThenScaffoldIsShown() {
-		composeTestRule.setContent {
-			AppTheme {
-				CropImageScreen(
-					imageUri = mockUri,
-					onImageCropped = {}
-				)
-			}
-		}
+    @Test
+    fun whenScreenIsDisplayedThenScaffoldIsShown() {
+        composeTestRule.setContent {
+            AppTheme {
+                CropImageScreen(
+                    imageUri = mockUri,
+                    onImageCropped = {}
+                )
+            }
+        }
 
-		composeTestRule.waitForIdle()
-		composeTestRule.onNodeWithTag("AddHighlightCropImageScreen").assertIsDisplayed()
-	}
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("AddHighlightCropImageScreen").assertIsDisplayed()
+    }
 
-	@Test
-	fun whenScreenIsDisplayedThenCropFabIsShownWithCorrectContentDescription() {
-		composeTestRule.setContent {
-			AppTheme {
-				CropImageScreen(
-					imageUri = mockUri,
-					onImageCropped = {}
-				)
-			}
-		}
+    @Test
+    fun whenScreenIsDisplayedThenCropFabIsShownWithCorrectContentDescription() {
+        composeTestRule.setContent {
+            AppTheme {
+                CropImageScreen(
+                    imageUri = mockUri,
+                    onImageCropped = {}
+                )
+            }
+        }
 
-		composeTestRule.waitForIdle()
-		composeTestRule.onNodeWithContentDescription("Done cropping button").assertIsDisplayed()
-	}
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Done cropping button").assertIsDisplayed()
+    }
 }

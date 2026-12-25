@@ -42,7 +42,6 @@ internal fun Typography() {
                     style = MaterialTheme.typography.headlineMedium
                 )
 
-
                 Text(
                     modifier = Modifier.padding(12.dp),
                     text = "Title Large",

@@ -22,9 +22,7 @@ import com.sriniketh.feature_searchbooks.SearchBookScreen
 import com.sriniketh.feature_viewhighlights.ViewHighlightsScreen
 
 @Composable
-internal fun ProseAppScreen(
-    modifier: Modifier = Modifier
-) {
+internal fun ProseAppScreen(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
@@ -55,9 +53,11 @@ internal fun ProseAppScreen(
                 }
                 composable(
                     route = "${Screen.VIEWHIGHLIGHTS.route}/{${Screen.VIEWHIGHLIGHTS.argBookId}}",
-                    arguments = listOf(navArgument(Screen.VIEWHIGHLIGHTS.argBookId) {
-                        type = NavType.StringType
-                    })
+                    arguments = listOf(
+                        navArgument(Screen.VIEWHIGHLIGHTS.argBookId) {
+                            type = NavType.StringType
+                        }
+                    )
                 ) { backStackEntry ->
                     val bookId =
                         backStackEntry.arguments?.getString(Screen.VIEWHIGHLIGHTS.argBookId)
@@ -76,9 +76,11 @@ internal fun ProseAppScreen(
                 }
                 composable(
                     route = "${Screen.CAPTUREANDCROPIMAGE.route}/{${Screen.CAPTUREANDCROPIMAGE.argBookId}}",
-                    arguments = listOf(navArgument(Screen.CAPTUREANDCROPIMAGE.argBookId) {
-                        type = NavType.StringType
-                    })
+                    arguments = listOf(
+                        navArgument(Screen.CAPTUREANDCROPIMAGE.argBookId) {
+                            type = NavType.StringType
+                        }
+                    )
                 ) { backStackEntry ->
                     val bookId =
                         backStackEntry.arguments?.getString(Screen.CAPTUREANDCROPIMAGE.argBookId)
@@ -98,7 +100,9 @@ internal fun ProseAppScreen(
                     )
                 }
                 composable(
-                    route = "${Screen.SAVEHIGHLIGHT_FROMURI.route}/{${Screen.SAVEHIGHLIGHT_FROMURI.argBookId}}/{${Screen.SAVEHIGHLIGHT_FROMURI.argUri}}",
+                    route = "${Screen.SAVEHIGHLIGHT_FROMURI.route}/" +
+                        "{${Screen.SAVEHIGHLIGHT_FROMURI.argBookId}}/" +
+                        "{${Screen.SAVEHIGHLIGHT_FROMURI.argUri}}",
                     arguments = listOf(
                         navArgument(Screen.SAVEHIGHLIGHT_FROMURI.argBookId) {
                             type = NavType.StringType
@@ -126,7 +130,9 @@ internal fun ProseAppScreen(
                     )
                 }
                 composable(
-                    route = "${Screen.SAVEHIGHLIGHT_FROMHIGHLIGHTID.route}/{${Screen.SAVEHIGHLIGHT_FROMHIGHLIGHTID.argBookId}}/{${Screen.SAVEHIGHLIGHT_FROMHIGHLIGHTID.argHighlightId}}",
+                    route = "${Screen.SAVEHIGHLIGHT_FROMHIGHLIGHTID.route}/" +
+                        "{${Screen.SAVEHIGHLIGHT_FROMHIGHLIGHTID.argBookId}}/" +
+                        "{${Screen.SAVEHIGHLIGHT_FROMHIGHLIGHTID.argHighlightId}}",
                     arguments = listOf(
                         navArgument(Screen.SAVEHIGHLIGHT_FROMHIGHLIGHTID.argBookId) {
                             type = NavType.StringType
@@ -155,9 +161,11 @@ internal fun ProseAppScreen(
                 }
                 composable(
                     route = "${Screen.BOOKINFO.route}/{${Screen.BOOKINFO.argBookId}}",
-                    arguments = listOf(navArgument(Screen.BOOKINFO.argBookId) {
-                        type = NavType.StringType
-                    })
+                    arguments = listOf(
+                        navArgument(Screen.BOOKINFO.argBookId) {
+                            type = NavType.StringType
+                        }
+                    )
                 ) { backStackEntry ->
                     BookInfoScreen(
                         modifier = modifier,

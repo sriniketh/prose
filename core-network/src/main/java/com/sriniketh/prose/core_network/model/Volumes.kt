@@ -3,15 +3,10 @@ package com.sriniketh.prose.core_network.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class Volumes(
-    val items: List<Volume> = emptyList()
-)
+data class Volumes(val items: List<Volume> = emptyList())
 
 @Serializable
-data class Volume(
-    val id: String,
-    val volumeInfo: VolumeInfo
-)
+data class Volume(val id: String, val volumeInfo: VolumeInfo)
 
 @Serializable
 data class VolumeInfo(

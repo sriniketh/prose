@@ -22,66 +22,74 @@ class HighlightsRepositoryImplTest {
     }
 
     @Test
-    fun `insertHighlightIntoDb returns success result when highlight is inserted into db`() =
-        runTest {
-            val highlight = Highlight(
-                id = "possim", bookId = "eius", text = "ignota", savedOnTimestamp = "diam"
-            )
-            val highlightEntity = HighlightEntity(
-                id = "possim", bookId = "eius", text = "ignota", savedOnTimestamp = "diam"
-            )
+    fun `insertHighlightIntoDb returns success result when highlight is inserted into db`() = runTest {
+        val highlight = Highlight(
+            id = "possim",
+            bookId = "eius",
+            text = "ignota",
+            savedOnTimestamp = "diam"
+        )
+        val highlightEntity = HighlightEntity(
+            id = "possim",
+            bookId = "eius",
+            text = "ignota",
+            savedOnTimestamp = "diam"
+        )
 
-            highlightDao.shouldInsertHighlightThrowException = false
-            val result = highlightsRepositoryImpl.insertHighlightIntoDb(highlight)
-            assertTrue(result.isSuccess)
-            assertEquals(Unit, result.getOrNull())
-            assertEquals(highlightEntity, highlightDao.insertedHighlightEntity)
-        }
-
-    @Test
-    fun `insertHighlightIntoDb returns failure result when exception occurs during insertion`() =
-        runTest {
-            val highlight = Highlight(
-                id = "possim", bookId = "eius", text = "ignota", savedOnTimestamp = "diam"
-            )
-
-            highlightDao.shouldInsertHighlightThrowException = true
-            val result = highlightsRepositoryImpl.insertHighlightIntoDb(highlight)
-            assertTrue(result.isFailure)
-            val exception = result.exceptionOrNull()
-            assertTrue(exception is RuntimeException)
-            assertEquals("some error inserting highlight", exception?.message)
-        }
+        highlightDao.shouldInsertHighlightThrowException = false
+        val result = highlightsRepositoryImpl.insertHighlightIntoDb(highlight)
+        assertTrue(result.isSuccess)
+        assertEquals(Unit, result.getOrNull())
+        assertEquals(highlightEntity, highlightDao.insertedHighlightEntity)
+    }
 
     @Test
-    fun `loadHighlightFromDb returns success result when highlight present in db`() =
-        runTest {
-            val highlightEntity = HighlightEntity(
-                id = "someid", bookId = "eius", text = "ignota", savedOnTimestamp = "diam"
-            )
-            highlightDao.highlightEntityToReturn = highlightEntity
-            highlightDao.shouldGetHighlightByIdThrowException = false
+    fun `insertHighlightIntoDb returns failure result when exception occurs during insertion`() = runTest {
+        val highlight = Highlight(
+            id = "possim",
+            bookId = "eius",
+            text = "ignota",
+            savedOnTimestamp = "diam"
+        )
 
-            val result = highlightsRepositoryImpl.loadHighlightFromDb("someid")
-            assertTrue(result.isSuccess)
-            val highlight = result.getOrNull()
-            assertEquals("someid", highlight?.id)
-            assertEquals("eius", highlight?.bookId)
-            assertEquals("ignota", highlight?.text)
-            assertEquals("diam", highlight?.savedOnTimestamp)
-        }
+        highlightDao.shouldInsertHighlightThrowException = true
+        val result = highlightsRepositoryImpl.insertHighlightIntoDb(highlight)
+        assertTrue(result.isFailure)
+        val exception = result.exceptionOrNull()
+        assertTrue(exception is RuntimeException)
+        assertEquals("some error inserting highlight", exception?.message)
+    }
 
     @Test
-    fun `loadHighlightFromDb returns failure result when exception occurs during retrieval`() =
-        runTest {
-            highlightDao.shouldGetHighlightByIdThrowException = true
+    fun `loadHighlightFromDb returns success result when highlight present in db`() = runTest {
+        val highlightEntity = HighlightEntity(
+            id = "someid",
+            bookId = "eius",
+            text = "ignota",
+            savedOnTimestamp = "diam"
+        )
+        highlightDao.highlightEntityToReturn = highlightEntity
+        highlightDao.shouldGetHighlightByIdThrowException = false
 
-            val result = highlightsRepositoryImpl.loadHighlightFromDb("someid")
-            assertTrue(result.isFailure)
-            val exception = result.exceptionOrNull()
-            assertTrue(exception is RuntimeException)
-            assertEquals("some error fetching highlight by id", exception?.message)
-        }
+        val result = highlightsRepositoryImpl.loadHighlightFromDb("someid")
+        assertTrue(result.isSuccess)
+        val highlight = result.getOrNull()
+        assertEquals("someid", highlight?.id)
+        assertEquals("eius", highlight?.bookId)
+        assertEquals("ignota", highlight?.text)
+        assertEquals("diam", highlight?.savedOnTimestamp)
+    }
+
+    @Test
+    fun `loadHighlightFromDb returns failure result when exception occurs during retrieval`() = runTest {
+        highlightDao.shouldGetHighlightByIdThrowException = true
+
+        val result = highlightsRepositoryImpl.loadHighlightFromDb("someid")
+        assertTrue(result.isFailure)
+        val exception = result.exceptionOrNull()
+        assertTrue(exception is RuntimeException)
+        assertEquals("some error fetching highlight by id", exception?.message)
+    }
 
     @Test
     fun `getAllHighlightsForBookFromDb returns flow with success result when highlights are retrieved from db`() =
@@ -89,7 +97,10 @@ class HighlightsRepositoryImplTest {
             highlightDao.shouldGetAllHighlightsForBookThrowException = false
             highlightDao.highlightsInDb.add(
                 HighlightEntity(
-                    id = "iaculis", bookId = "pellentesque", text = "nisi", savedOnTimestamp = "vim"
+                    id = "iaculis",
+                    bookId = "pellentesque",
+                    text = "nisi",
+                    savedOnTimestamp = "vim"
                 )
             )
             highlightsRepositoryImpl.getAllHighlightsForBookFromDb("someId").test {
@@ -113,7 +124,10 @@ class HighlightsRepositoryImplTest {
             highlightDao.shouldGetAllHighlightsForBookThrowException = true
             highlightDao.highlightsInDb.add(
                 HighlightEntity(
-                    id = "iaculis", bookId = "pellentesque", text = "nisi", savedOnTimestamp = "vim"
+                    id = "iaculis",
+                    bookId = "pellentesque",
+                    text = "nisi",
+                    savedOnTimestamp = "vim"
                 )
             )
 
@@ -129,47 +143,45 @@ class HighlightsRepositoryImplTest {
         }
 
     @Test
-    fun `deleteHighlightFromDb returns success result when highlight is deleted from db`() =
-        runTest {
-            highlightDao.shouldDeleteHighlightThrowException = false
-            val result = highlightsRepositoryImpl.deleteHighlightFromDb("possim")
-            assertTrue(result.isSuccess)
-            assertEquals(Unit, result.getOrNull())
-            assertEquals("possim", highlightDao.deletedHighlightId)
-        }
+    fun `deleteHighlightFromDb returns success result when highlight is deleted from db`() = runTest {
+        highlightDao.shouldDeleteHighlightThrowException = false
+        val result = highlightsRepositoryImpl.deleteHighlightFromDb("possim")
+        assertTrue(result.isSuccess)
+        assertEquals(Unit, result.getOrNull())
+        assertEquals("possim", highlightDao.deletedHighlightId)
+    }
 
     @Test
-    fun `deleteHighlightFromDb returns failure result when exception occurs during deletion`() =
-        runTest {
-            highlightDao.shouldDeleteHighlightThrowException = true
-            val result = highlightsRepositoryImpl.deleteHighlightFromDb("possim")
-            assertTrue(result.isFailure)
-            val exception = result.exceptionOrNull()
-            assertTrue(exception is RuntimeException)
-            assertEquals("some error deleting highlight", exception?.message)
-        }
+    fun `deleteHighlightFromDb returns failure result when exception occurs during deletion`() = runTest {
+        highlightDao.shouldDeleteHighlightThrowException = true
+        val result = highlightsRepositoryImpl.deleteHighlightFromDb("possim")
+        assertTrue(result.isFailure)
+        val exception = result.exceptionOrNull()
+        assertTrue(exception is RuntimeException)
+        assertEquals("some error deleting highlight", exception?.message)
+    }
 
     @Test
-    fun `insertHighlightIntoDb propagates CancellationException when the calling coroutine is cancelled`() =
-        runTest {
-            val highlight = Highlight(
-                id = "possim", bookId = "eius", text = "ignota", savedOnTimestamp = "diam"
-            )
-            highlightDao.shouldInsertHighlightSuspendForever = true
-            assertPropagatesCancellation { highlightsRepositoryImpl.insertHighlightIntoDb(highlight) }
-        }
+    fun `insertHighlightIntoDb propagates CancellationException when the calling coroutine is cancelled`() = runTest {
+        val highlight = Highlight(
+            id = "possim",
+            bookId = "eius",
+            text = "ignota",
+            savedOnTimestamp = "diam"
+        )
+        highlightDao.shouldInsertHighlightSuspendForever = true
+        assertPropagatesCancellation { highlightsRepositoryImpl.insertHighlightIntoDb(highlight) }
+    }
 
     @Test
-    fun `loadHighlightFromDb propagates CancellationException when the calling coroutine is cancelled`() =
-        runTest {
-            highlightDao.shouldGetHighlightByIdSuspendForever = true
-            assertPropagatesCancellation { highlightsRepositoryImpl.loadHighlightFromDb("possim") }
-        }
+    fun `loadHighlightFromDb propagates CancellationException when the calling coroutine is cancelled`() = runTest {
+        highlightDao.shouldGetHighlightByIdSuspendForever = true
+        assertPropagatesCancellation { highlightsRepositoryImpl.loadHighlightFromDb("possim") }
+    }
 
     @Test
-    fun `deleteHighlightFromDb propagates CancellationException when the calling coroutine is cancelled`() =
-        runTest {
-            highlightDao.shouldDeleteHighlightSuspendForever = true
-            assertPropagatesCancellation { highlightsRepositoryImpl.deleteHighlightFromDb("possim") }
-        }
+    fun `deleteHighlightFromDb propagates CancellationException when the calling coroutine is cancelled`() = runTest {
+        highlightDao.shouldDeleteHighlightSuspendForever = true
+        assertPropagatesCancellation { highlightsRepositoryImpl.deleteHighlightFromDb("possim") }
+    }
 }

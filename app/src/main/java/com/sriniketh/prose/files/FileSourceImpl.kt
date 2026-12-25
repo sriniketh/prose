@@ -6,13 +6,11 @@ import androidx.core.content.FileProvider.getUriForFile
 import com.sriniketh.core_platform.FileSource
 import com.sriniketh.core_platform.logTag
 import dagger.hilt.android.qualifiers.ApplicationContext
-import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
+import timber.log.Timber
 
-class FileSourceImpl @Inject constructor(
-    @ApplicationContext private val appContext: Context
-) : FileSource {
+class FileSourceImpl @Inject constructor(@ApplicationContext private val appContext: Context) : FileSource {
 
     override fun createNewFile(fileName: String): Uri {
         val newFile = File(appContext.cacheDir, fileName)

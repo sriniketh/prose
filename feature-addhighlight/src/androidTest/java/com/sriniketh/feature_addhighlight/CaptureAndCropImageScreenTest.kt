@@ -16,66 +16,66 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CaptureAndCropImageScreenTest {
 
-	@get:Rule
-	val composeTestRule = createComposeRule()
+    @get:Rule
+    val composeTestRule = createComposeRule()
 
-	private val mockUri = Uri.parse("content://test.jpg")
+    private val mockUri = Uri.parse("content://test.jpg")
 
-	@Test
-	fun whenCropImageStateIsDisplayedThenCropScreenIsShown() {
-		val screenState = CaptureAndCropImageScreenState.CropImage(mockUri)
+    @Test
+    fun whenCropImageStateIsDisplayedThenCropScreenIsShown() {
+        val screenState = CaptureAndCropImageScreenState.CropImage(mockUri)
 
-		composeTestRule.setContent {
-			AppTheme {
-				CaptureAndCropImageScreenContent(
-					screenState = screenState,
-					onImageCropped = {}
-				)
-			}
-		}
+        composeTestRule.setContent {
+            AppTheme {
+                CaptureAndCropImageScreenContent(
+                    screenState = screenState,
+                    onImageCropped = {}
+                )
+            }
+        }
 
-		composeTestRule.waitForIdle()
-		composeTestRule.onNodeWithTag("AddHighlightCropImageScreen").assertIsDisplayed()
-	}
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("AddHighlightCropImageScreen").assertIsDisplayed()
+    }
 
-	@Test
-	fun whenImageCapturedAndCroppedStateThenNavigationOccurs() {
-		val screenState = CaptureAndCropImageScreenState.ImageCapturedAndCropped(mockUri)
-		var imageCapturedCalled = false
+    @Test
+    fun whenImageCapturedAndCroppedStateThenNavigationOccurs() {
+        val screenState = CaptureAndCropImageScreenState.ImageCapturedAndCropped(mockUri)
+        var imageCapturedCalled = false
 
-		composeTestRule.setContent {
-			AppTheme {
-				CaptureAndCropImageScreenContent(
-					screenState = screenState,
-					onImageCropped = { imageCapturedCalled = true }
-				)
-			}
-		}
+        composeTestRule.setContent {
+            AppTheme {
+                CaptureAndCropImageScreenContent(
+                    screenState = screenState,
+                    onImageCropped = { imageCapturedCalled = true }
+                )
+            }
+        }
 
-		composeTestRule.waitForIdle()
-		assertTrue(imageCapturedCalled)
-	}
+        composeTestRule.waitForIdle()
+        assertTrue(imageCapturedCalled)
+    }
 
-	@Composable
-	private fun CaptureAndCropImageScreenContent(
-		screenState: CaptureAndCropImageScreenState,
-		onImageCropped: () -> Unit
-	) {
-		when (screenState) {
-			is CaptureAndCropImageScreenState.CaptureImage -> {}
+    @Composable
+    private fun CaptureAndCropImageScreenContent(
+        screenState: CaptureAndCropImageScreenState,
+        onImageCropped: () -> Unit
+    ) {
+        when (screenState) {
+            is CaptureAndCropImageScreenState.CaptureImage -> {}
 
-			is CaptureAndCropImageScreenState.CropImage -> {
-				CropImageScreen(
-					imageUri = screenState.imageUri,
-					onImageCropped = onImageCropped
-				)
-			}
+            is CaptureAndCropImageScreenState.CropImage -> {
+                CropImageScreen(
+                    imageUri = screenState.imageUri,
+                    onImageCropped = onImageCropped
+                )
+            }
 
-			is CaptureAndCropImageScreenState.ImageCapturedAndCropped -> {
-				LaunchedEffect(Unit) {
-					onImageCropped()
-				}
-			}
-		}
-	}
+            is CaptureAndCropImageScreenState.ImageCapturedAndCropped -> {
+                LaunchedEffect(Unit) {
+                    onImageCropped()
+                }
+            }
+        }
+    }
 }

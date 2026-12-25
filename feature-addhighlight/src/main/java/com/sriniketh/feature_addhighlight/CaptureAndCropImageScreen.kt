@@ -17,7 +17,8 @@ fun CaptureAndCropImageScreen(
     onImageCaptured: (Uri) -> Unit,
     goBack: () -> Unit
 ) {
-    val captureAndCropImageScreenState: CaptureAndCropImageScreenState by viewModel.screenState.collectAsStateWithLifecycle()
+    val captureAndCropImageScreenState: CaptureAndCropImageScreenState
+        by viewModel.screenState.collectAsStateWithLifecycle()
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture(),
         onResult = { success ->

@@ -16,9 +16,8 @@ class FakeFileSource : FileSource {
         return uriToReturnForNewFile
     }
 
-    override fun writeToFile(fileName: String, content: String): Uri {
-        return Uri.parse("content://com.test.fileProvider/cache/$fileName")
-    }
+    override fun writeToFile(fileName: String, content: String): Uri =
+        Uri.parse("content://com.test.fileProvider/cache/$fileName")
 
     override fun deleteFile(uri: Uri): Boolean {
         deletedUris.add(uri)

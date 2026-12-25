@@ -3,11 +3,7 @@ package com.sriniketh.core_data.models
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class HighlightsExport(
-    val id: String,
-    val info: BookInfoExport,
-    val highlights: List<HighlightExport>
-)
+data class HighlightsExport(val id: String, val info: BookInfoExport, val highlights: List<HighlightExport>)
 
 @Serializable
 data class BookInfoExport(
@@ -24,9 +20,4 @@ data class BookInfoExport(
 )
 
 @Serializable
-data class HighlightExport(
-    val id: String,
-    val bookId: String,
-    val text: String,
-    val savedOnTimestamp: String
-)
+data class HighlightExport(val id: String, val bookId: String, val text: String, val savedOnTimestamp: String)

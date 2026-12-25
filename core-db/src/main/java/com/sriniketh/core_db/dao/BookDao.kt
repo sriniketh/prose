@@ -11,18 +11,18 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface BookDao {
 
-	@Insert(onConflict = OnConflictStrategy.IGNORE)
-	suspend fun insertBook(book: BookEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBook(book: BookEntity)
 
-	@Query("SELECT * FROM bookEntity")
-	fun getAllBooks(): Flow<List<BookEntity>>
+    @Query("SELECT * FROM bookEntity")
+    fun getAllBooks(): Flow<List<BookEntity>>
 
-	@Query("SELECT COUNT(*) FROM BookEntity WHERE id = :bookId")
-	suspend fun doesBookExist(bookId: String): Boolean
+    @Query("SELECT COUNT(*) FROM BookEntity WHERE id = :bookId")
+    suspend fun doesBookExist(bookId: String): Boolean
 
-	@Query("SELECT * FROM bookEntity WHERE id = :bookId")
-	suspend fun getBookById(bookId: String): BookEntity?
+    @Query("SELECT * FROM bookEntity WHERE id = :bookId")
+    suspend fun getBookById(bookId: String): BookEntity?
 
-	@Delete
-	suspend fun deleteBook(book: BookEntity)
+    @Delete
+    suspend fun deleteBook(book: BookEntity)
 }

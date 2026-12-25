@@ -14,7 +14,8 @@ private val book = BookInfoUiData(
     thumbnailLink = null,
     publisher = "Ace Books",
     publishedDate = "1969-03-01",
-    description = "<p>A lone human ambassador is sent to <b>Winter</b>, an alien world whose inhabitants can choose and change their gender.</p>",
+    description = "<p>A lone human ambassador is sent to <b>Winter</b>, an alien world " +
+        "whose inhabitants can choose and change their gender.</p>",
     pageCount = 304,
     averageRating = 4.1,
     ratingsCount = 2873

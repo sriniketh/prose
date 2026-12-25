@@ -1,9 +1,9 @@
 package com.sriniketh.core_data.usecases
 
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDateTime
 
 class FormatCurrentDateTimeUseCaseTest {
 

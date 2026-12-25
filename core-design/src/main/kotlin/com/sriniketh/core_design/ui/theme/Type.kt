@@ -32,7 +32,7 @@ val typography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 45.sp,
         lineHeight = 52.0.sp,
-        letterSpacing = 0.0.sp,
+        letterSpacing = 0.0.sp
     ),
     headlineLarge = TextStyle(
         fontFamily = fontFamily,
@@ -46,7 +46,7 @@ val typography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 28.sp,
         lineHeight = 36.0.sp,
-        letterSpacing = 0.0.sp,
+        letterSpacing = 0.0.sp
     ),
     titleLarge = TextStyle(
         fontFamily = fontFamily,
@@ -60,34 +60,34 @@ val typography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 24.0.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = 0.2.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.0.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.5.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.0.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = 0.2.sp
     ),
     labelLarge = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.0.sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.0.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.5.sp
     )
 )

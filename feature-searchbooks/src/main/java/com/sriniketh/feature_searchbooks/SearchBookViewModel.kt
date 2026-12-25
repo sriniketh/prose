@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.sriniketh.core_data.BooksRepository
 import com.sriniketh.core_models.book.Book
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -23,17 +27,11 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.receiveAsFlow
-import javax.inject.Inject
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class SearchBookViewModel @Inject constructor(
-    private val booksRepository: BooksRepository
-) : ViewModel() {
+class SearchBookViewModel @Inject constructor(private val booksRepository: BooksRepository) : ViewModel() {
 
     private val _searchUiState: MutableStateFlow<BookSearchUiState> =
         MutableStateFlow(BookSearchUiState())
