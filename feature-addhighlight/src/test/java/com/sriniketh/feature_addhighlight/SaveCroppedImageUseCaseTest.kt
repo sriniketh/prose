@@ -8,6 +8,9 @@ import com.sriniketh.feature_addhighlight.fakes.FakeFileSource
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -21,9 +24,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.FileNotFoundException
-import java.io.IOException
-import java.io.OutputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SaveCroppedImageUseCaseTest {

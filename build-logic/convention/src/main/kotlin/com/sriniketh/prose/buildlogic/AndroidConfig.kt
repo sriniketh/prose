@@ -23,5 +23,12 @@ internal fun Project.configureAndroidCommon(extension: CommonExtension) {
                 "proguard-rules.pro"
             )
         }
+
+        lint.apply {
+            abortOnError = true
+            warningsAsErrors = true
+            disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+            file("lint-baseline.xml").takeIf { it.exists() }?.let { baseline = it }
+        }
     }
 }

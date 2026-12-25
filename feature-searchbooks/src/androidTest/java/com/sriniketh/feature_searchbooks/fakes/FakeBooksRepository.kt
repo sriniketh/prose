@@ -34,20 +34,17 @@ class FakeBooksRepository : BooksRepository {
         )
     )
 
-    override suspend fun searchForBooks(searchQuery: String): Result<BookSearch> {
-        return if (shouldSearchForBooksThrowException) {
+    override suspend fun searchForBooks(searchQuery: String): Result<BookSearch> =
+        if (shouldSearchForBooksThrowException) {
             Result.failure(RuntimeException("Search failed"))
         } else {
             Result.success(searchResultBuilder(searchQuery))
         }
-    }
 
-    override suspend fun fetchBookInfo(volumeId: String): Result<Book> {
-        return if (shouldFetchBookInfoThrowException) {
-            Result.failure(RuntimeException("Fetch book info failed"))
-        } else {
-            Result.success(fakeBook)
-        }
+    override suspend fun fetchBookInfo(volumeId: String): Result<Book> = if (shouldFetchBookInfoThrowException) {
+        Result.failure(RuntimeException("Fetch book info failed"))
+    } else {
+        Result.success(fakeBook)
     }
 
     override suspend fun insertBookIntoDb(book: Book): Result<Unit> {

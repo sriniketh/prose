@@ -7,8 +7,8 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.sriniketh.core_platform.logTag
-import timber.log.Timber
 import kotlin.coroutines.cancellation.CancellationException
+import timber.log.Timber
 
 internal object ImageRotater {
 
@@ -75,12 +75,10 @@ internal object ImageRotater {
         return inSampleSize
     }
 
-    private fun exifToDegrees(exifOrientation: Int): Int {
-        return when (exifOrientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270
-            else -> 0
-        }
+    private fun exifToDegrees(exifOrientation: Int): Int = when (exifOrientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270
+        else -> 0
     }
 }

@@ -13,6 +13,9 @@ kotlin-compose-plugin-version = "2.4.21"
 ksp-plugin-version = "2.3.16"
 hilt-plugin-version = "2.61"
 screenshot-plugin-version = "0.0.1-alpha16"
+ktlint-plugin-version = "14.2.0"
+ktlintToolVersion = "1.8.0"
+detekt-plugin-version = "1.23.8"
 
 # Library dependencies
 coroutines-android-version = "1.11.0"
@@ -102,3 +105,5 @@ java-library = { id = "java-library" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp-plugin-version" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt-plugin-version" }
 screenshot = { id = "com.android.compose.screenshot", version.ref = "screenshot-plugin-version" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin-version" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt-plugin-version" }

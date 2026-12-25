@@ -7,12 +7,8 @@ class ListTypeConverter {
     private val delimiter = "|"
 
     @TypeConverter
-    fun fromList(list: List<String>): String {
-        return list.joinToString(delimiter)
-    }
+    fun fromList(list: List<String>): String = list.joinToString(delimiter)
 
     @TypeConverter
-    fun toList(string: String): List<String> {
-        return string.split(delimiter)
-    }
+    fun toList(string: String): List<String> = string.split(delimiter)
 }

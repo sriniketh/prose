@@ -15,8 +15,11 @@ class FakeBooksRemoteDataSource : BooksRemoteDataSource {
     override suspend fun getVolumes(searchQuery: String): Volumes {
         searchQueryPassed = searchQuery
         if (shouldGetVolumesSuspendForever) awaitCancellation()
-        return if (shouldGetVolumesThrowException) throw RuntimeException("some error fetching volumes")
-        else Volumes(items = listOf(volume1()))
+        return if (shouldGetVolumesThrowException) {
+            throw RuntimeException("some error fetching volumes")
+        } else {
+            Volumes(items = listOf(volume1()))
+        }
     }
 
     var shouldGetVolumeThrowException = false
@@ -25,17 +28,22 @@ class FakeBooksRemoteDataSource : BooksRemoteDataSource {
     override suspend fun getVolume(volumeId: String): Volume {
         volumeIdPassed = volumeId
         if (shouldGetVolumeSuspendForever) awaitCancellation()
-        return if (shouldGetVolumeThrowException) throw RuntimeException("some error fetching volume")
-        else volume1()
+        return if (shouldGetVolumeThrowException) {
+            throw RuntimeException("some error fetching volume")
+        } else {
+            volume1()
+        }
     }
 
     private fun volume1() = Volume(
-        id = "someId1", volumeInfo = VolumeInfo(
+        id = "someId1",
+        volumeInfo = VolumeInfo(
             title = "title 1",
             subtitle = "subtitle 1",
             description = "description 1",
             authors = listOf(
-                "author 1", "author 2"
+                "author 1",
+                "author 2"
             ),
             imageLinks = ImageLinks(
                 thumbnail = "thumbnail 1",

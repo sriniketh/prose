@@ -52,6 +52,12 @@ If a change touches none of the above (e.g. an internal refactor with no structu
 # Regenerate reference images for a module after an intended UI change
 ./gradlew :feature-bookshelf:updateDebugScreenshotTest
 
+# Run the static analysis gates enforced by CI
+./gradlew ktlintCheck detekt lint
+
+# Auto-fix ktlint violations
+./gradlew ktlintFormat
+
 # Compile the convention plugins only (fast check after editing build-logic)
 ./gradlew -p build-logic :convention:compileKotlin
 ```

@@ -42,15 +42,14 @@ class FakeHighlightsRepository : HighlightsRepository {
         }
     }
 
-    override fun getAllHighlightsForBookFromDb(bookId: String): Flow<Result<List<Highlight>>> =
-        flow {
-            bookIdPassed = bookId
-            if (shouldGetAllHighlightsForBookFromDbThrowException) {
-                emit(Result.failure(RuntimeException("Get all highlights failed")))
-            } else {
-                emit(Result.success(listOf(fakeHighlight)))
-            }
+    override fun getAllHighlightsForBookFromDb(bookId: String): Flow<Result<List<Highlight>>> = flow {
+        bookIdPassed = bookId
+        if (shouldGetAllHighlightsForBookFromDbThrowException) {
+            emit(Result.failure(RuntimeException("Get all highlights failed")))
+        } else {
+            emit(Result.success(listOf(fakeHighlight)))
         }
+    }
 
     override suspend fun deleteHighlightFromDb(highlightId: String): Result<Unit> {
         deletedHighlightId = highlightId

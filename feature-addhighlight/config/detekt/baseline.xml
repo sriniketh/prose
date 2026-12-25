@@ -1,0 +1,10 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ReturnCount:ImageRotater.kt$ImageRotater$internal fun getRotatedBitmap(context: Context, imageUri: Uri): Bitmap?</ID>
+    <ID>TooGenericExceptionCaught:ImageRotater.kt$ImageRotater$exception: Exception</ID>
+    <ID>TooGenericExceptionCaught:SaveCroppedImageUseCase.kt$SaveCroppedImageUseCase$exception: Exception</ID>
+    <ID>TooGenericExceptionThrown:FakeTextAnalyzer.kt$FakeTextAnalyzer$throw RuntimeException("Text analysis failed")</ID>
+  </CurrentIssues>
+</SmellBaseline>

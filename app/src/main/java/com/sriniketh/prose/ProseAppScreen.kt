@@ -21,10 +21,7 @@ import com.sriniketh.feature_searchbooks.SearchBookScreen
 import com.sriniketh.feature_viewhighlights.ViewHighlightsScreen
 
 @Composable
-internal fun ProseAppScreen(
-    modifier: Modifier = Modifier,
-    navController: NavHostController = rememberNavController()
-) {
+internal fun ProseAppScreen(modifier: Modifier = Modifier, navController: NavHostController = rememberNavController()) {
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             NavHost(

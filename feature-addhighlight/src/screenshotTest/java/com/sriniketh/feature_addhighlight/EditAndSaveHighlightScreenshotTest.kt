@@ -7,7 +7,7 @@ import com.sriniketh.core_design.ui.preview.ScreenStatePreviews
 import com.sriniketh.core_design.ui.preview.ScreenVariantPreviews
 import com.sriniketh.core_design.ui.theme.AppTheme
 
-private const val highlightText =
+private const val HIGHLIGHT_TEXT =
     "It is good to have an end to journey toward; but it is the journey that matters, in the end."
 
 @PreviewTest
@@ -17,7 +17,7 @@ private const val highlightText =
 fun SaveHighlightWithRecognizedText() {
     AppTheme {
         EditAndSaveHighlight(
-            uiState = EditAndSaveHighlightUiState(highlightText = highlightText),
+            uiState = EditAndSaveHighlightUiState(highlightText = HIGHLIGHT_TEXT),
             updateHighlightText = {},
             saveHighlight = {},
             goBack = {}
@@ -47,7 +47,7 @@ fun EditHighlight() {
         EditAndSaveHighlight(
             uiState = EditAndSaveHighlightUiState(
                 screenTitle = R.string.edit_highlight_title_text,
-                highlightText = highlightText
+                highlightText = HIGHLIGHT_TEXT
             ),
             updateHighlightText = {},
             saveHighlight = {},

@@ -231,7 +231,9 @@ class ViewHighlightsScreenTest {
         composeTestRule.onNodeWithContentDescription("Options Menu").performClick()
         composeTestRule.onNodeWithTag("HighlightMenuItemDelete").performClick()
         composeTestRule.onNodeWithText("Delete highlight").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Are you sure you want to remove this highlight from your device?").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Are you sure you want to remove this highlight from your device?"
+        ).assertIsDisplayed()
     }
 
     @Test

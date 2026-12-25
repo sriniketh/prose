@@ -20,16 +20,16 @@ class FakeHighlightDao : HighlightDao {
         insertedHighlightEntity = highlightEntity
     }
 
-	var highlightEntityToReturn: HighlightEntity? = null
-	var shouldGetHighlightByIdThrowException = false
-	var shouldGetHighlightByIdSuspendForever = false
-	override suspend fun getHighlightById(id: String): HighlightEntity? {
-		if (shouldGetHighlightByIdSuspendForever) awaitCancellation()
-		if (shouldGetHighlightByIdThrowException) {
-			throw RuntimeException("some error fetching highlight by id")
-		}
-		return highlightEntityToReturn
-	}
+    var highlightEntityToReturn: HighlightEntity? = null
+    var shouldGetHighlightByIdThrowException = false
+    var shouldGetHighlightByIdSuspendForever = false
+    override suspend fun getHighlightById(id: String): HighlightEntity? {
+        if (shouldGetHighlightByIdSuspendForever) awaitCancellation()
+        if (shouldGetHighlightByIdThrowException) {
+            throw RuntimeException("some error fetching highlight by id")
+        }
+        return highlightEntityToReturn
+    }
 
     val highlightsInDb = mutableListOf<HighlightEntity>()
     var shouldGetAllHighlightsForBookThrowException = false

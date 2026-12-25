@@ -58,7 +58,7 @@ class ExportHighlightsUseCaseTest {
     }
 
     @Test
-    fun `propagates CancellationException instead of converting it to a failure result when the calling coroutine is cancelled`() =
+    fun `propagates CancellationException instead of returning a failure result when the caller is cancelled`() =
         runTest {
             fakeBooksRepository.shouldGetBookByIdFromDbSuspendForever = true
             var thrown: Throwable? = null

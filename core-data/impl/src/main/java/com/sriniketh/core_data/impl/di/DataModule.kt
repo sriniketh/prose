@@ -9,23 +9,20 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object DataModule {
 
     @Provides
-    fun providesBooksRepository(
-        booksRepositoryImpl: BooksRepositoryImpl
-    ): BooksRepository = booksRepositoryImpl
+    fun providesBooksRepository(booksRepositoryImpl: BooksRepositoryImpl): BooksRepository = booksRepositoryImpl
 
     @Provides
-    fun providesHighlightsRepository(
-        highlightsRepositoryImpl: HighlightsRepositoryImpl
-    ): HighlightsRepository = highlightsRepositoryImpl
+    fun providesHighlightsRepository(highlightsRepositoryImpl: HighlightsRepositoryImpl): HighlightsRepository =
+        highlightsRepositoryImpl
 
     @Provides
     @Singleton

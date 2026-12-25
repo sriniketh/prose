@@ -113,10 +113,7 @@ class VolumesTransformersTest {
         }
     )
 
-    private fun createTestVolume(
-        id: String = "test-volume-id",
-        title: String = "Test Title"
-    ) = Volume(
+    private fun createTestVolume(id: String = "test-volume-id", title: String = "Test Title") = Volume(
         id = id,
         volumeInfo = createTestVolumeInfo(title = title)
     )

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.sriniketh.core_data.BooksRepository
 import com.sriniketh.core_models.book.Book
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -17,12 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
-class BookInfoViewModel @Inject constructor(
-    private val booksRepository: BooksRepository
-) : ViewModel() {
+class BookInfoViewModel @Inject constructor(private val booksRepository: BooksRepository) : ViewModel() {
 
     private val _uiState: MutableStateFlow<BookInfoUiState> =
         MutableStateFlow(BookInfoUiState())

@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.sriniketh.core_platform.FileSource
 import com.sriniketh.core_platform.dagger.IoDispatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -20,8 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
-import javax.inject.Inject
 
 @HiltViewModel
 class CaptureAndCropImageViewModel @Inject constructor(
@@ -83,10 +83,8 @@ class CaptureAndCropImageViewModel @Inject constructor(
 
 internal sealed interface CaptureAndCropImageScreenState {
     data class CaptureImage(val imageUri: Uri) : CaptureAndCropImageScreenState
-    data class CropImage(
-        val photo: CropPhoto = CropPhoto.Loading,
-        val isSaving: Boolean = false
-    ) : CaptureAndCropImageScreenState
+    data class CropImage(val photo: CropPhoto = CropPhoto.Loading, val isSaving: Boolean = false) :
+        CaptureAndCropImageScreenState
     data class ImageCapturedAndCropped(val croppedImageUri: Uri) : CaptureAndCropImageScreenState
 }
 
