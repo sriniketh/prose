@@ -14,11 +14,6 @@ max_line_length = 120
 ktlint_function_naming_ignore_when_annotated_with = Composable
 ktlint_standard_package-name = disabled
 
-[**/Navigation.kt]
-ktlint_standard_class-naming = disabled
-ktlint_standard_filename = disabled
-ktlint_standard_property-naming = disabled
-
 [*.{yml,yaml}]
 indent_size = 2
 

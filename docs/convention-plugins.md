@@ -355,8 +355,7 @@ every module by the root [`build.gradle.kts`](../build.gradle.kts); Android Lint
 | Android Lint | `warningsAsErrors = true`; `AndroidGradlePluginVersion`, `GradleDependency` and `NewerVersionAvailable` are disabled because Renovate covers them | `<module>/lint-baseline.xml`, used only if the file exists |
 
 ktlint tasks are excluded from the Gradle build cache: their results embed absolute paths, which leak
-between checkouts sharing a cache, and a cached `ktlintFormat` does not rewrite the sources. The three naming rules disabled for `Navigation.kt` in `.editorconfig` cover its existing
-route object and argument names.
+between checkouts sharing a cache, and a cached `ktlintFormat` does not rewrite the sources.
 
 A new module needs no baseline files. AGP fails the build when a configured lint baseline is missing,
 so `AndroidConfig.kt` sets `baseline` only when `lint-baseline.xml` is present.
