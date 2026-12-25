@@ -139,7 +139,7 @@ Hilt is used throughout. Modules that contribute bindings keep their `@Module` c
 
 ### Navigation
 
-Navigation Compose with routes defined in `app/src/main/java/com/sriniketh/prose/Navigation.kt`. The `ProseAppScreen` composable sets up the NavHost with all destinations. Screen arguments are passed via route paths (e.g., `view_highlights/{bookId}`).
+Navigation Compose with type-safe `@Serializable` routes defined in `app/src/main/java/com/sriniketh/prose/Navigation.kt`. The `ProseAppScreen` composable sets up the NavHost with all destinations. Screen arguments are passed as route properties (e.g., `ViewHighlights(bookId)`) and read with `toRoute()`.
 
 ### Key Libraries
 
