@@ -16,6 +16,13 @@
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false
+    },
+    {
+      "description": "Update Compose artifacts together, since bumping one without the BOM breaks dependency resolution",
+      "groupName": "compose",
+      "matchPackageNames": [
+        "androidx.compose*"
+      ]
     }
   ]
 }

@@ -6,6 +6,7 @@ import org.gradle.api.Project
 internal fun Project.configureAndroidCommon(extension: CommonExtension) {
     with(extension) {
         compileSdk = libs.version("compileSdkVersion").toInt()
+        compileSdkMinor = libs.version("compileSdkMinorVersion").toInt()
 
         defaultConfig.apply {
             minSdk = libs.version("minSdkVersion").toInt()

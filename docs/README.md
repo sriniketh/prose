@@ -32,7 +32,7 @@ with a single search.
 - **Persistence:** Room (`book-db`) for books and highlights.
 - **Network:** Retrofit 3 + kotlinx.serialization against the Google Books API.
 - **OCR:** ML Kit on-device Latin text recognition.
-- **Min / target / compile SDK:** 26 / 35 / 37.
+- **Min / target / compile SDK:** 26 / 35 / 37.1.
 - **Entry point:** [`app/.../MainActivity.kt`](../app/src/main/java/com/sriniketh/prose/MainActivity.kt)
   → [`ProseAppScreen.kt`](../app/src/main/java/com/sriniketh/prose/ProseAppScreen.kt).
 
