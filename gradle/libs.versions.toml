@@ -20,7 +20,7 @@ detekt-plugin-version = "1.23.8"
 # Library dependencies
 coroutines-android-version = "1.11.0"
 android-appcompat-version = "1.8.0"
-compose-bom-version = "2026.09.00"
+compose-bom-version = "2026.12.00"
 compose-nav-version = "2.10.2"
 hilt-version = "2.61"
 room-version = "2.8.5"
