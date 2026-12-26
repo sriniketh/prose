@@ -13,7 +13,7 @@ kotlin-compose-plugin-version = "2.4.21"
 ksp-plugin-version = "2.3.16"
 hilt-plugin-version = "2.61"
 screenshot-plugin-version = "0.0.1-alpha16"
-ktlint-plugin-version = "14.2.0"
+ktlint-plugin-version = "15.0.1"
 ktlintToolVersion = "1.8.0"
 detekt-plugin-version = "1.23.8"
 
