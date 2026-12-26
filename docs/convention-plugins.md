@@ -243,7 +243,8 @@ against a plain `KotlinBaseExtension` lookup.
 
 **[`AndroidConfig.kt`](../build-logic/convention/src/main/kotlin/com/sriniketh/prose/buildlogic/AndroidConfig.kt)** —
 the shared `android { }` configuration, taking a plain `CommonExtension` so it serves both `app` and
-every library. `configureAndroidCommon(extension)` sets `compileSdk`, `defaultConfig.minSdk` and
+every library. `configureAndroidCommon(extension)` sets `compileSdk` and `compileSdkMinor` (two catalog
+versions, since `compileSdk` only takes the major API level), `defaultConfig.minSdk` and
 `testInstrumentationRunner`, `buildTypes["debug"].enableAndroidTestCoverage = true`,
 `buildTypes["release"]`'s `isMinifyEnabled = false` + ProGuard files
 (`proguard-android-optimize.txt` + the module's own `proguard-rules.pro`), and a `lint` block
