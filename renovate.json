@@ -23,6 +23,14 @@
       "matchPackageNames": [
         "androidx.compose*"
       ]
+    },
+    {
+      "description": "Update Kotlin plugins together, since they must be on the same version",
+      "groupName": "kotlin monorepo",
+      "matchPackageNames": [
+        "org.jetbrains.kotlin:**",
+        "org.jetbrains.kotlin.**"
+      ]
     }
   ]
 }
