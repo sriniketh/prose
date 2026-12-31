@@ -50,8 +50,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.painterResource
@@ -155,7 +155,8 @@ internal fun ViewHighlights(
             } else {
                 onAction(ViewHighlightsAction.OnCameraPermissionDenied)
             }
-        })
+        }
+    )
     val coroutineScope: CoroutineScope = rememberCoroutineScope()
     val clipboard: Clipboard = LocalClipboard.current
 
@@ -189,7 +190,7 @@ internal fun ViewHighlights(
                         )
                     }
                 },
-                scrollBehavior = scrollBehavior,
+                scrollBehavior = scrollBehavior
             )
         },
         floatingActionButton = {
@@ -226,7 +227,8 @@ internal fun ViewHighlights(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(contentPadding),
+                    .padding(contentPadding)
+                    .testTag("HighlightsList"),
                 state = lazyListState
             ) {
                 items(uiState.highlights, key = { it.id }) { highlightUiState ->
@@ -246,12 +248,11 @@ internal fun ViewHighlights(
                     val clipboardData = remember(clipboardLabel, highlightUiState.text) {
                         ClipData.newPlainText(clipboardLabel, highlightUiState.text)
                     }
-                    var highlightText by remember {
-                        if (shortenHighlightText) {
-                            mutableStateOf(highlightUiState.text.take(250) + " ...")
-                        } else {
-                            mutableStateOf(highlightUiState.text)
-                        }
+                    var isHighlightTextExpanded by remember { mutableStateOf(false) }
+                    val highlightText = if (shortenHighlightText && !isHighlightTextExpanded) {
+                        highlightUiState.text.take(250) + " ..."
+                    } else {
+                        highlightUiState.text
                     }
 
                     Row(
@@ -261,7 +262,7 @@ internal fun ViewHighlights(
                             .animateContentSize()
                             .clickable {
                                 if (shortenHighlightText) {
-                                    highlightText = highlightUiState.text
+                                    isHighlightTextExpanded = true
                                 }
                             },
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -297,7 +298,8 @@ internal fun ViewHighlights(
                             DropdownMenu(
                                 modifier = Modifier.clickable { expandDropDownMenu = true },
                                 expanded = expandDropDownMenu,
-                                onDismissRequest = { expandDropDownMenu = false }) {
+                                onDismissRequest = { expandDropDownMenu = false }
+                            ) {
                                 DropdownMenuItem(
                                     modifier = Modifier.testTag("HighlightMenuItemCopy"),
                                     text = {
@@ -350,10 +352,7 @@ internal fun ViewHighlights(
 }
 
 @Composable
-private fun DeleteHighlightAlertDialog(
-    onConfirm: () -> Unit,
-    hideDeleteDialog: () -> Unit
-) {
+private fun DeleteHighlightAlertDialog(onConfirm: () -> Unit, hideDeleteDialog: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     AlertDialog(
         title = {
@@ -397,5 +396,6 @@ private fun DeleteHighlightAlertDialog(
                 )
             }
         },
-        onDismissRequest = { hideDeleteDialog() })
+        onDismissRequest = { hideDeleteDialog() }
+    )
 }

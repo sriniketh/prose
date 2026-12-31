@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -49,14 +50,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import com.sriniketh.core_design.ui.AnimationConstants
 import com.sriniketh.core_design.ui.components.gradientPlaceholder
 import com.sriniketh.core_design.ui.sharedBoundsTransition
 import com.sriniketh.core_design.ui.theme.AppTheme
 import com.sriniketh.core_platform.buildHttpsUri
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 
 @Composable
 fun SearchBookScreen(
@@ -106,11 +107,13 @@ internal fun SearchBook(
     modifier: Modifier = Modifier,
     searchForBooks: (String) -> Unit,
     navigateToBookInfo: (String) -> Unit,
-    resetSearch: () -> Unit
+    resetSearch: () -> Unit,
+    initialQuery: String = "",
+    initiallyExpanded: Boolean = false
 ) {
     val focusRequester = remember { FocusRequester() }
-    var text by rememberSaveable { mutableStateOf("") }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf(initialQuery) }
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(uiState.bookUiStates) {
@@ -157,18 +160,22 @@ internal fun SearchBook(
                     },
                     trailingIcon = {
                         if (expanded) {
-                            Icon(
-                                modifier = Modifier.clickable {
+                            IconButton(
+                                modifier = Modifier.testTag("SearchBookClearButton"),
+                                onClick = {
                                     if (text.isNotEmpty()) {
                                         text = ""
                                         resetSearch()
                                     } else {
                                         expanded = false
                                     }
-                                },
-                                painter = painterResource(com.sriniketh.core_design.R.drawable.ic_close),
-                                contentDescription = stringResource(id = R.string.close_icon_cont_desc)
-                            )
+                                }
+                            ) {
+                                Icon(
+                                    painter = painterResource(com.sriniketh.core_design.R.drawable.ic_close),
+                                    contentDescription = stringResource(id = R.string.close_icon_cont_desc)
+                                )
+                            }
                         }
                     }
                 )

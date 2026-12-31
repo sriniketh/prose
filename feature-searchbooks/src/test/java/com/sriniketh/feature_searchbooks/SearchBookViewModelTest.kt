@@ -1,7 +1,6 @@
 package com.sriniketh.feature_searchbooks
 
 import app.cash.turbine.test
-import com.sriniketh.core_data.usecases.SearchForBookUseCase
 import com.sriniketh.core_models.search.BookSearch
 import com.sriniketh.feature_searchbooks.fakes.FakeBooksRepository
 import kotlinx.coroutines.Dispatchers
@@ -25,15 +24,13 @@ private const val DEBOUNCE_MILLIS = 300L
 class SearchBookViewModelTest {
 
     private lateinit var fakeBooksRepository: FakeBooksRepository
-    private lateinit var searchForBookUseCase: SearchForBookUseCase
     private lateinit var viewModel: SearchBookViewModel
 
     @Before
     fun setup() {
         Dispatchers.setMain(StandardTestDispatcher())
         fakeBooksRepository = FakeBooksRepository()
-        searchForBookUseCase = SearchForBookUseCase(fakeBooksRepository)
-        viewModel = SearchBookViewModel(searchForBookUseCase)
+        viewModel = SearchBookViewModel(fakeBooksRepository)
     }
 
     @After
@@ -179,18 +176,19 @@ class SearchBookViewModelTest {
     }
 
     @Test
-    fun `when a settled query is re-entered after a brief change within the window then it does not search again`() = runTest {
-        viewModel.searchForBook("the hobbit")
-        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+    fun `when a settled query is re-entered after a brief change within the window then it does not search again`() =
+        runTest {
+            viewModel.searchForBook("the hobbit")
+            advanceTimeBy(DEBOUNCE_MILLIS + 1)
 
-        viewModel.searchForBook("the hobbi")
-        advanceTimeBy(DEBOUNCE_MILLIS / 2)
-        viewModel.searchForBook("the hobbit")
-        advanceTimeBy(DEBOUNCE_MILLIS + 1)
-        advanceUntilIdle()
+            viewModel.searchForBook("the hobbi")
+            advanceTimeBy(DEBOUNCE_MILLIS / 2)
+            viewModel.searchForBook("the hobbit")
+            advanceTimeBy(DEBOUNCE_MILLIS + 1)
+            advanceUntilIdle()
 
-        assertEquals(listOf("the hobbit"), fakeBooksRepository.queriesSearched)
-    }
+            assertEquals(listOf("the hobbit"), fakeBooksRepository.queriesSearched)
+        }
 
     @Test
     fun `when query is too short then no search runs`() = runTest {

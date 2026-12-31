@@ -19,20 +19,18 @@ class FakeHighlightsRepository : HighlightsRepository {
         savedOnTimestamp = "2023-01-01 12:00 PM"
     )
 
-    override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> {
-        return Result.success(Unit)
-    }
+    var highlightsToReturn: List<Highlight> = listOf(fakeHighlight)
 
-    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> {
-        return Result.success(fakeHighlight)
-    }
+    override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> = Result.success(Unit)
+
+    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> = Result.success(fakeHighlight)
 
     override fun getAllHighlightsForBookFromDb(bookId: String): Flow<Result<List<Highlight>>> = flow {
         bookIdPassed = bookId
         if (shouldGetAllHighlightsForBookFromDbThrowException) {
             emit(Result.failure(RuntimeException("Get all highlights failed")))
         } else {
-            emit(Result.success(listOf(fakeHighlight)))
+            emit(Result.success(highlightsToReturn))
         }
     }
 

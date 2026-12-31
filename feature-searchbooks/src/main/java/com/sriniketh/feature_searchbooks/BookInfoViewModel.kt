@@ -3,11 +3,10 @@ package com.sriniketh.feature_searchbooks
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sriniketh.core_data.usecases.AddBookToShelfUseCase
-import com.sriniketh.core_data.usecases.FetchBookInfoUseCase
-import com.sriniketh.core_data.usecases.IsBookInDbUseCase
+import com.sriniketh.core_data.BooksRepository
 import com.sriniketh.core_models.book.Book
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -19,14 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
-class BookInfoViewModel @Inject constructor(
-    private val fetchBookInfoUseCase: FetchBookInfoUseCase,
-    private val addBookToShelfUseCase: AddBookToShelfUseCase,
-    private val isBookInDbUseCase: IsBookInDbUseCase
-) : ViewModel() {
+class BookInfoViewModel @Inject constructor(private val booksRepository: BooksRepository) : ViewModel() {
 
     private val _uiState: MutableStateFlow<BookInfoUiState> =
         MutableStateFlow(BookInfoUiState())
@@ -35,21 +29,23 @@ class BookInfoViewModel @Inject constructor(
     private val _effects = Channel<BookInfoEffect>(Channel.BUFFERED)
     internal val effects: Flow<BookInfoEffect> = _effects.receiveAsFlow()
 
+    private var currentBook: Book? = null
+
     fun getBookDetail(volumeId: String) {
         viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(isLoading = true)
             }
-            val result = fetchBookInfoUseCase(volumeId)
+            val result = booksRepository.fetchBookInfo(volumeId)
             if (result.isSuccess) {
                 val book = result.getOrThrow()
-                val isInDb = isBookInDbUseCase(book)
+                currentBook = book
+                val isInDb = booksRepository.doesBookExistInDb(book.id)
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
                         book = book.asUiData(),
-                        canAddToShelf = !isInDb,
-                        addBookToShelf = { addBookToShelf(book) }
+                        canAddToShelf = !isInDb
                     )
                 }
             } else if (result.isFailure) {
@@ -61,12 +57,13 @@ class BookInfoViewModel @Inject constructor(
         }
     }
 
-    private fun addBookToShelf(book: Book) {
+    fun addBookToShelf() {
+        val book = currentBook ?: return
         viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(isLoading = true)
             }
-            val result = addBookToShelfUseCase(book)
+            val result = booksRepository.insertBookIntoDb(book)
             if (result.isSuccess) {
                 _uiState.update { state ->
                     state.copy(
@@ -100,8 +97,7 @@ class BookInfoViewModel @Inject constructor(
 data class BookInfoUiState(
     val isLoading: Boolean = false,
     val book: BookInfoUiData? = null,
-    val canAddToShelf: Boolean = false,
-    val addBookToShelf: () -> Unit = {}
+    val canAddToShelf: Boolean = false
 )
 
 data class BookInfoUiData(
