@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.sriniketh.core_db.BookDatabase
 import com.sriniketh.core_db.dao.BookDao
 import com.sriniketh.core_db.dao.HighlightDao
+import com.sriniketh.core_db.migrations.MIGRATION_1_2
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -18,21 +19,14 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun providesBookDatabase(
-        @ApplicationContext context: Context
-    ): BookDatabase {
-        return Room.databaseBuilder(context, BookDatabase::class.java, "book-db")
-            .fallbackToDestructiveMigration(dropAllTables = true)
+    fun providesBookDatabase(@ApplicationContext context: Context): BookDatabase =
+        Room.databaseBuilder(context, BookDatabase::class.java, "book-db")
+            .addMigrations(MIGRATION_1_2)
             .build()
-    }
 
     @Provides
-    fun providesBookDao(
-        database: BookDatabase
-    ): BookDao = database.bookDao()
+    fun providesBookDao(database: BookDatabase): BookDao = database.bookDao()
 
     @Provides
-    fun providesHighlightDao(
-        database: BookDatabase
-    ): HighlightDao = database.highlightDao()
+    fun providesHighlightDao(database: BookDatabase): HighlightDao = database.highlightDao()
 }

@@ -1,6 +1,5 @@
 package com.sriniketh.feature_addhighlight
 
-import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,8 +9,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.sriniketh.core_data.usecases.FormatCurrentDateTimeUseCase
 import com.sriniketh.core_design.ui.theme.AppTheme
 import com.sriniketh.feature_addhighlight.fakes.FakeDateTimeSource
 import com.sriniketh.feature_addhighlight.fakes.FakeFileSource
@@ -29,15 +28,19 @@ class EditAndSaveHighlightScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val capturedImageNavArg = "uri" to "content://test.jpg"
+    private val highlightIdNavArg = "highlightId" to "highlight-id"
+
     private fun createViewModel(
+        navArg: Pair<String, String>,
         textAnalyzer: FakeTextAnalyzer = FakeTextAnalyzer(),
         highlightsRepository: FakeHighlightsRepository = FakeHighlightsRepository()
     ): EditAndSaveHighlightViewModel = EditAndSaveHighlightViewModel(
         dateTimeSource = FakeDateTimeSource(),
         textAnalyzer = textAnalyzer,
         highlightsRepository = highlightsRepository,
-        formatCurrentDateTimeUseCase = FormatCurrentDateTimeUseCase(),
-        fileSource = FakeFileSource()
+        fileSource = FakeFileSource(),
+        savedStateHandle = SavedStateHandle(mapOf(navArg))
     )
 
     @Test
@@ -224,13 +227,12 @@ class EditAndSaveHighlightScreenTest {
     @Test
     fun whenCaptureFlowScreenIsDisplayedThenProcessedHighlightTextIsShown() {
         val fakeTextAnalyzer = FakeTextAnalyzer().apply { textToReturn = "Recognized highlight text" }
-        val viewModel = createViewModel(textAnalyzer = fakeTextAnalyzer)
+        val viewModel = createViewModel(capturedImageNavArg, textAnalyzer = fakeTextAnalyzer)
 
         composeTestRule.setContent {
             AppTheme {
                 EditAndSaveHighlightScreen(
                     viewModel = viewModel,
-                    uri = Uri.parse("content://test.jpg"),
                     bookId = "book-id",
                     goBack = {}
                 )
@@ -246,13 +248,12 @@ class EditAndSaveHighlightScreenTest {
     @Test
     fun whenCaptureFlowImageProcessingFailsThenErrorSnackbarIsShown() {
         val fakeTextAnalyzer = FakeTextAnalyzer().apply { shouldThrowException = true }
-        val viewModel = createViewModel(textAnalyzer = fakeTextAnalyzer)
+        val viewModel = createViewModel(capturedImageNavArg, textAnalyzer = fakeTextAnalyzer)
 
         composeTestRule.setContent {
             AppTheme {
                 EditAndSaveHighlightScreen(
                     viewModel = viewModel,
-                    uri = Uri.parse("content://test.jpg"),
                     bookId = "book-id",
                     goBack = {}
                 )
@@ -268,14 +269,13 @@ class EditAndSaveHighlightScreenTest {
     @Test
     fun whenCaptureFlowSaveSucceedsThenGoBackIsInvoked() {
         val fakeTextAnalyzer = FakeTextAnalyzer().apply { textToReturn = "Recognized highlight text" }
-        val viewModel = createViewModel(textAnalyzer = fakeTextAnalyzer)
+        val viewModel = createViewModel(capturedImageNavArg, textAnalyzer = fakeTextAnalyzer)
         var goBackCalled = false
 
         composeTestRule.setContent {
             AppTheme {
                 EditAndSaveHighlightScreen(
                     viewModel = viewModel,
-                    uri = Uri.parse("content://test.jpg"),
                     bookId = "book-id",
                     goBack = { goBackCalled = true }
                 )
@@ -292,7 +292,7 @@ class EditAndSaveHighlightScreenTest {
 
     @Test
     fun whenEditFlowScreenIsDisplayedThenLoadedHighlightTextAndTitleAreShown() {
-        val viewModel = createViewModel()
+        val viewModel = createViewModel(highlightIdNavArg)
 
         composeTestRule.setContent {
             AppTheme {
@@ -316,7 +316,7 @@ class EditAndSaveHighlightScreenTest {
         val fakeHighlightsRepository = FakeHighlightsRepository().apply {
             shouldLoadHighlightFromDbThrowException = true
         }
-        val viewModel = createViewModel(highlightsRepository = fakeHighlightsRepository)
+        val viewModel = createViewModel(highlightIdNavArg, highlightsRepository = fakeHighlightsRepository)
 
         composeTestRule.setContent {
             AppTheme {
@@ -340,7 +340,7 @@ class EditAndSaveHighlightScreenTest {
         val fakeHighlightsRepository = FakeHighlightsRepository().apply {
             shouldInsertHighlightIntoDbThrowException = true
         }
-        val viewModel = createViewModel(highlightsRepository = fakeHighlightsRepository)
+        val viewModel = createViewModel(highlightIdNavArg, highlightsRepository = fakeHighlightsRepository)
 
         composeTestRule.setContent {
             AppTheme {
@@ -364,7 +364,7 @@ class EditAndSaveHighlightScreenTest {
 
     @Test
     fun whenEditFlowUpdateSucceedsThenGoBackIsInvoked() {
-        val viewModel = createViewModel()
+        val viewModel = createViewModel(highlightIdNavArg)
         var goBackCalled = false
 
         composeTestRule.setContent {

@@ -1,6 +1,5 @@
 package com.sriniketh.feature_addhighlight
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,8 +25,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -40,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.sriniketh.core_design.ui.GeneratedPreview
 import com.sriniketh.core_design.ui.components.NavigationBack
 import com.sriniketh.core_design.ui.components.ProseTopAppBar
 import com.sriniketh.core_design.ui.theme.AppTheme
@@ -49,13 +49,9 @@ import kotlinx.coroutines.launch
 fun EditAndSaveHighlightScreen(
     modifier: Modifier = Modifier,
     viewModel: EditAndSaveHighlightViewModel = hiltViewModel(),
-    uri: Uri,
     bookId: String,
     goBack: () -> Unit
 ) {
-    LaunchedEffect(key1 = bookId) {
-        viewModel.processImageForHighlightText(uri)
-    }
     val editHighlightUiState: EditAndSaveHighlightUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -100,10 +96,6 @@ fun EditAndSaveHighlightScreen(
     bookId: String,
     goBack: () -> Unit
 ) {
-    LaunchedEffect(key1 = highlightId) {
-        viewModel.loadHighlightText(highlightId)
-    }
-
     val editHighlightUiState: EditAndSaveHighlightUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -199,7 +191,7 @@ internal fun EditAndSaveHighlight(
                     )
                 }
             )
-        },
+        }
     ) { contentPadding ->
         if (uiState.isLoading) {
             LinearProgressIndicator(
@@ -239,13 +231,14 @@ internal fun EditAndSaveHighlight(
     }
 }
 
+@GeneratedPreview
 @PreviewLightDark
 @Composable
 internal fun EditAndSaveHighlightPreview() {
     AppTheme {
         EditAndSaveHighlight(
             uiState = EditAndSaveHighlightUiState(
-                highlightText = "This is a highlight text",
+                highlightText = "This is a highlight text"
             ),
             updateHighlightText = {},
             saveHighlight = {},

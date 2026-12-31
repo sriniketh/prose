@@ -15,7 +15,7 @@ class FakeHighlightsRepository : HighlightsRepository {
         id = "test-highlight-id",
         bookId = "test-book-id",
         text = "Test highlight text",
-        savedOnTimestamp = "2023-01-01"
+        savedOnEpochMillis = 1_672_531_200_000L
     )
 
     override fun getAllHighlightsForBookFromDb(bookId: String): Flow<Result<List<Highlight>>> = flow {
@@ -33,11 +33,10 @@ class FakeHighlightsRepository : HighlightsRepository {
         }
     }
 
-    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> {
-        return if (shouldLoadHighlightFromDbThrowException) {
+    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> =
+        if (shouldLoadHighlightFromDbThrowException) {
             Result.failure(RuntimeException("Load highlight failed"))
         } else {
             Result.success(fakeHighlight)
         }
-    }
 }

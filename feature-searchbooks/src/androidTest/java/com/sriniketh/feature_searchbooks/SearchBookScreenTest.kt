@@ -1,9 +1,13 @@
 package com.sriniketh.feature_searchbooks
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,19 +16,23 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sriniketh.core_design.ui.theme.AppTheme
+import com.sriniketh.feature_searchbooks.fakes.FakeBooksRepository
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class SearchBookScreenTest {
 
@@ -303,7 +311,7 @@ class SearchBookScreenTest {
     }
 
     @Test
-    fun whenSearchActionIsTriggeredWithLongQueryThenSearchBarCollapses() {
+    fun whenSearchActionIsTriggeredThenSearchBarStaysExpanded() {
         val uiState = BookSearchUiState()
 
         composeTestRule.setContent {
@@ -321,7 +329,89 @@ class SearchBookScreenTest {
         composeTestRule.onNodeWithTag("SearchBookTextField").performTextInput("test query")
         composeTestRule.onNodeWithTag("SearchBookTextField").performImeAction()
 
-        composeTestRule.onNodeWithContentDescription("Close icon").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Close icon").assertIsDisplayed()
+    }
+
+    @Test
+    fun whenInitialQueryIsProvidedThenItIsShownInSearchField() {
+        val uiState = BookSearchUiState()
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBook(
+                    uiState = uiState,
+                    searchForBooks = {},
+                    navigateToBookInfo = {},
+                    resetSearch = {},
+                    initialQuery = "le guin"
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("SearchBookTextField").assertTextEquals("le guin")
+    }
+
+    @Test
+    fun whenInitiallyExpandedThenResultsAreShownWithoutTappingSearchField() {
+        val books = persistentListOf(createTestBookUiState(title = "Test Book Title"))
+        val uiState = BookSearchUiState(bookUiStates = books)
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBook(
+                    uiState = uiState,
+                    searchForBooks = {},
+                    navigateToBookInfo = {},
+                    resetSearch = {},
+                    initiallyExpanded = true
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Test Book Title").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Close icon").assertIsDisplayed()
+    }
+
+    @Test
+    fun whenInitialQueryChangesAfterFirstCompositionThenSearchFieldKeepsOriginalQuery() {
+        val initialQuery = mutableStateOf("le guin")
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBook(
+                    uiState = BookSearchUiState(),
+                    searchForBooks = {},
+                    navigateToBookInfo = {},
+                    resetSearch = {},
+                    initialQuery = initialQuery.value
+                )
+            }
+        }
+
+        composeTestRule.runOnIdle { initialQuery.value = "tolkien" }
+
+        composeTestRule.onNodeWithTag("SearchBookTextField").assertTextEquals("le guin")
+    }
+
+    @Test
+    fun whenInitiallyExpandedChangesAfterFirstCompositionThenSearchBarStaysExpanded() {
+        val initiallyExpanded = mutableStateOf(true)
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBook(
+                    uiState = BookSearchUiState(),
+                    searchForBooks = {},
+                    navigateToBookInfo = {},
+                    resetSearch = {},
+                    initiallyExpanded = initiallyExpanded.value
+                )
+            }
+        }
+
+        composeTestRule.runOnIdle { initiallyExpanded.value = false }
+
+        composeTestRule.onNodeWithContentDescription("Close icon").assertIsDisplayed()
     }
 
     @Test
@@ -376,6 +466,131 @@ class SearchBookScreenTest {
     }
 
     @Test
+    fun whenSearchActionIsTriggeredWithShortQueryThenSearchForBooksIsNotCalled() {
+        val uiState = BookSearchUiState()
+        var searchQuery: String? = null
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBook(
+                    uiState = uiState,
+                    searchForBooks = { searchQuery = it },
+                    navigateToBookInfo = {},
+                    resetSearch = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("SearchBookTextField").performClick()
+        composeTestRule.onNodeWithTag("SearchBookTextField").performTextInput("abc")
+        composeTestRule.onNodeWithTag("SearchBookTextField").performImeAction()
+
+        assertNull(searchQuery)
+    }
+
+    @Test
+    fun whenSearchFailsThenErrorMessageIsShownOnceFromScreen() {
+        val fakeBooksRepository = FakeBooksRepository().apply {
+            shouldSearchForBooksThrowException = true
+        }
+        val viewModel = SearchBookViewModel(fakeBooksRepository)
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBookScreen(
+                    viewModel = viewModel,
+                    goToBookInfo = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("SearchBookTextField").performClick()
+        composeTestRule.onNodeWithTag("SearchBookTextField").performTextInput("test query")
+
+        composeTestRule.waitUntilAtLeastOneExists(
+            hasText("Error searching for book. Please try again."),
+            timeoutMillis = 5_000
+        )
+        composeTestRule.onNodeWithTag("SearchErrorState").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Error searching for book. Please try again.").assertIsDisplayed()
+    }
+
+    @Test
+    fun whenSearchSubmittedFromKeyboardFailsThenRetryIsShownAndRunsTheSearchAgain() {
+        val fakeBooksRepository = FakeBooksRepository().apply {
+            shouldSearchForBooksThrowException = true
+        }
+        val viewModel = SearchBookViewModel(fakeBooksRepository)
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBookScreen(
+                    viewModel = viewModel,
+                    goToBookInfo = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("SearchBookTextField").performClick()
+        composeTestRule.onNodeWithTag("SearchBookTextField").performTextInput("test query")
+        composeTestRule.onNodeWithTag("SearchBookTextField").performImeAction()
+
+        composeTestRule.waitUntilAtLeastOneExists(hasTestTag("SearchRetryButton"), timeoutMillis = 5_000)
+        fakeBooksRepository.shouldSearchForBooksThrowException = false
+        composeTestRule.onNodeWithTag("SearchRetryButton").performClick()
+
+        composeTestRule.waitUntilAtLeastOneExists(hasTestTag("SearchResultItem_test-id"), timeoutMillis = 5_000)
+        composeTestRule.onNodeWithTag("SearchErrorState").assertDoesNotExist()
+    }
+
+    @Test
+    fun whenBookItemIsClickedFromScreenThenGoToBookInfoIsCalledWithVolumeId() {
+        val fakeBooksRepository = FakeBooksRepository()
+        val viewModel = SearchBookViewModel(fakeBooksRepository)
+        var navigatedBookId: String? = null
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBookScreen(
+                    viewModel = viewModel,
+                    goToBookInfo = { navigatedBookId = it }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("SearchBookTextField").performClick()
+        composeTestRule.onNodeWithTag("SearchBookTextField").performTextInput("test query")
+
+        composeTestRule.waitUntilAtLeastOneExists(hasTestTag("SearchResultItem_test-id"), timeoutMillis = 5_000)
+        composeTestRule.onNodeWithTag("SearchResultItem_test-id").performClick()
+
+        assertEquals("test-id", navigatedBookId)
+    }
+
+    @Test
+    fun whenCloseIconIsClickedFromScreenThenResultsAreClearedThroughViewModel() {
+        val fakeBooksRepository = FakeBooksRepository()
+        val viewModel = SearchBookViewModel(fakeBooksRepository)
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBookScreen(
+                    viewModel = viewModel,
+                    goToBookInfo = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("SearchBookTextField").performClick()
+        composeTestRule.onNodeWithTag("SearchBookTextField").performTextInput("test query")
+
+        composeTestRule.waitUntilAtLeastOneExists(hasTestTag("SearchResultItem_test-id"), timeoutMillis = 5_000)
+        composeTestRule.onNodeWithContentDescription("Close icon").performClick()
+
+        composeTestRule.onNodeWithTag("SearchResultItem_test-id").assertDoesNotExist()
+    }
+
+    @Test
     fun clearSearchButtonHasMinimumTouchTargetSize() {
         val uiState = BookSearchUiState()
 
@@ -394,6 +609,47 @@ class SearchBookScreenTest {
         composeTestRule.onNodeWithTag("SearchBookClearButton")
             .assertTouchWidthIsEqualTo(48.dp)
             .assertTouchHeightIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun whenErrorMessageIsSetThenErrorStateAndRetryButtonAreDisplayed() {
+        val uiState = BookSearchUiState(errorMessage = R.string.search_error_message)
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBook(
+                    uiState = uiState,
+                    searchForBooks = {},
+                    navigateToBookInfo = {},
+                    resetSearch = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("SearchErrorState").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("SearchRetryButton").assertIsDisplayed()
+    }
+
+    @Test
+    fun whenRetryButtonIsClickedThenOnRetryIsCalled() {
+        val uiState = BookSearchUiState(errorMessage = R.string.search_error_message)
+        var onRetryCalled = false
+
+        composeTestRule.setContent {
+            AppTheme {
+                SearchBook(
+                    uiState = uiState,
+                    searchForBooks = {},
+                    navigateToBookInfo = {},
+                    resetSearch = {},
+                    onRetry = { onRetryCalled = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("SearchBookTextField").performClick()
+        composeTestRule.onNodeWithTag("SearchRetryButton").performClick()
+        assertTrue(onRetryCalled)
     }
 
     private fun createTestBookUiState(

@@ -1,5 +1,6 @@
 package com.sriniketh.feature_searchbooks
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.sriniketh.feature_searchbooks.fakes.FakeBooksRepository
 import kotlinx.coroutines.Dispatchers
@@ -21,13 +22,11 @@ import org.junit.Test
 class BookInfoViewModelTest {
 
     private lateinit var fakeBooksRepository: FakeBooksRepository
-    private lateinit var viewModel: BookInfoViewModel
 
     @Before
     fun setup() {
         Dispatchers.setMain(StandardTestDispatcher())
         fakeBooksRepository = FakeBooksRepository()
-        viewModel = BookInfoViewModel(fakeBooksRepository)
     }
 
     @After
@@ -35,66 +34,52 @@ class BookInfoViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private fun buildViewModel() = BookInfoViewModel(
+        booksRepository = fakeBooksRepository,
+        savedStateHandle = SavedStateHandle(mapOf("bookId" to "test-volume-id"))
+    )
+
     @Test
-    fun `when get book detail is called then loading state is set to true`() = runTest {
-        viewModel.uiState.test {
-            val initialState = awaitItem()
-            assertFalse(initialState.isLoading)
+    fun `when created then book detail is loaded once for the book id in saved state`() = runTest {
+        val viewModel = buildViewModel()
+        assertTrue(viewModel.uiState.value.isLoading)
+        advanceUntilIdle()
 
-            viewModel.getBookDetail("test-volume-id")
-
-            val loadingState = awaitItem()
-            assertTrue(loadingState.isLoading)
-
-            skipItems(1)
-        }
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(listOf("test-volume-id"), fakeBooksRepository.volumeIdsFetched)
     }
 
     @Test
     fun `when get book detail succeeds then book info and can add to shelf are set`() = runTest {
         fakeBooksRepository.doesBookExistResult = false
+        val viewModel = buildViewModel()
+        advanceUntilIdle()
 
-        viewModel.uiState.test {
-            awaitItem()
-
-            viewModel.getBookDetail("test-volume-id")
-
-            skipItems(1)
-
-            val successState = awaitItem()
-            assertFalse(successState.isLoading)
-            assertNotNull(successState.book)
-            assertEquals("Test Title", successState.book?.title)
-            assertTrue(successState.canAddToShelf)
-        }
+        val successState = viewModel.uiState.value
+        assertFalse(successState.isLoading)
+        assertNotNull(successState.book)
+        assertEquals("Test Title", successState.book?.title)
+        assertTrue(successState.canAddToShelf)
     }
 
     @Test
-    fun `when get book detail succeeds and book exists then can add to shelf is set to false`() =
-        runTest {
-            fakeBooksRepository.doesBookExistResult = true
+    fun `when get book detail succeeds and book exists then can add to shelf is set to false`() = runTest {
+        fakeBooksRepository.doesBookExistResult = true
+        val viewModel = buildViewModel()
+        advanceUntilIdle()
 
-            viewModel.uiState.test {
-                awaitItem()
-
-                viewModel.getBookDetail("test-volume-id")
-
-                skipItems(1)
-
-                val successState = awaitItem()
-                assertFalse(successState.isLoading)
-                assertNotNull(successState.book)
-                assertFalse(successState.canAddToShelf)
-            }
-        }
+        val successState = viewModel.uiState.value
+        assertFalse(successState.isLoading)
+        assertNotNull(successState.book)
+        assertFalse(successState.canAddToShelf)
+    }
 
     @Test
     fun `when get book detail fails then loading is set to false and error is shown`() = runTest {
         fakeBooksRepository.shouldFetchBookInfoThrowException = true
 
+        val viewModel = buildViewModel()
         viewModel.effects.test {
-            viewModel.getBookDetail("test-volume-id")
-
             assertEquals(
                 BookInfoEffect.ShowMessage(R.string.book_info_load_error_message),
                 awaitItem()
@@ -105,27 +90,16 @@ class BookInfoViewModelTest {
     }
 
     @Test
-    fun `when get book detail is called then volume id is passed to use case`() = runTest {
-        val volumeId = "test-volume-id"
-
-        viewModel.getBookDetail(volumeId)
-        advanceUntilIdle()
-
-        assertEquals(volumeId, fakeBooksRepository.volumeIdPassed)
-    }
-
-    @Test
     fun `when add book to shelf is called then repository insert is invoked`() = runTest {
         fakeBooksRepository.doesBookExistResult = false
-
-        viewModel.getBookDetail("test-volume-id")
+        val viewModel = buildViewModel()
         advanceUntilIdle()
 
         val currentState = viewModel.uiState.value
         assertNotNull(currentState.book)
         assertTrue(currentState.canAddToShelf)
 
-        currentState.addBookToShelf()
+        viewModel.addBookToShelf()
         advanceUntilIdle()
 
         assertNotNull(fakeBooksRepository.insertedBook)
@@ -135,14 +109,13 @@ class BookInfoViewModelTest {
     @Test
     fun `when add book to shelf succeeds then can add to shelf becomes false`() = runTest {
         fakeBooksRepository.doesBookExistResult = false
-
-        viewModel.getBookDetail("test-volume-id")
+        val viewModel = buildViewModel()
         advanceUntilIdle()
 
         val beforeAddState = viewModel.uiState.value
         assertTrue(beforeAddState.canAddToShelf)
 
-        beforeAddState.addBookToShelf()
+        viewModel.addBookToShelf()
         advanceUntilIdle()
 
         val afterAddState = viewModel.uiState.value
@@ -152,14 +125,11 @@ class BookInfoViewModelTest {
     @Test
     fun `when add book to shelf succeeds then navigate to bookshelf effect is emitted`() = runTest {
         fakeBooksRepository.doesBookExistResult = false
-
-        viewModel.getBookDetail("test-volume-id")
+        val viewModel = buildViewModel()
         advanceUntilIdle()
 
-        val addToShelf = viewModel.uiState.value.addBookToShelf
-
         viewModel.effects.test {
-            addToShelf()
+            viewModel.addBookToShelf()
 
             assertEquals(
                 BookInfoEffect.NavigateToBookshelf,
@@ -171,17 +141,14 @@ class BookInfoViewModelTest {
     @Test
     fun `when add book to shelf is called then loading state is set to true`() = runTest {
         fakeBooksRepository.doesBookExistResult = false
-
-        viewModel.getBookDetail("test-volume-id")
+        val viewModel = buildViewModel()
         advanceUntilIdle()
-
-        val addToShelf = viewModel.uiState.value.addBookToShelf
 
         viewModel.uiState.test {
             val currentState = awaitItem()
             assertFalse(currentState.isLoading)
 
-            addToShelf()
+            viewModel.addBookToShelf()
 
             val loadingState = awaitItem()
             assertTrue(loadingState.isLoading)
@@ -194,14 +161,11 @@ class BookInfoViewModelTest {
     fun `when add book to shelf fails then loading is set to false and error is shown`() = runTest {
         fakeBooksRepository.doesBookExistResult = false
         fakeBooksRepository.shouldInsertBookIntoDboThrowException = true
-
-        viewModel.getBookDetail("test-volume-id")
+        val viewModel = buildViewModel()
         advanceUntilIdle()
 
-        val addToShelf = viewModel.uiState.value.addBookToShelf
-
         viewModel.effects.test {
-            addToShelf()
+            viewModel.addBookToShelf()
 
             assertEquals(
                 BookInfoEffect.ShowMessage(R.string.add_to_bookshelf_error_message),
@@ -216,20 +180,9 @@ class BookInfoViewModelTest {
 
     @Test
     fun `when get book detail succeeds then book id is passed to does book exist in db`() = runTest {
-        viewModel.getBookDetail("test-volume-id")
+        buildViewModel()
         advanceUntilIdle()
 
         assertEquals("test-id", fakeBooksRepository.bookIdPassed)
-    }
-
-    @Test
-    fun `when initialized then state has correct defaults`() = runTest {
-        viewModel.uiState.test {
-            val initialState = awaitItem()
-
-            assertFalse(initialState.isLoading)
-            assertEquals(null, initialState.book)
-            assertFalse(initialState.canAddToShelf)
-        }
     }
 }

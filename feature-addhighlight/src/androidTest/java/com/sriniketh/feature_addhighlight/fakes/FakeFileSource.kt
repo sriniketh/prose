@@ -13,9 +13,9 @@ class FakeFileSource(private val uriToReturn: Uri = Uri.parse("content://test.jp
         return uriToReturn
     }
 
-    override fun writeToFile(fileName: String, content: String): Uri = uriToReturn
+    override suspend fun writeToFile(fileName: String, content: String): Uri = uriToReturn
 
-    override fun deleteFile(uri: Uri): Boolean {
+    override suspend fun deleteFile(uri: Uri): Boolean {
         deletedUris.add(uri)
         return true
     }
