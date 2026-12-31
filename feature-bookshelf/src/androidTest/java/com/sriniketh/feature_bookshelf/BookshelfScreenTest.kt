@@ -314,7 +314,7 @@ class BookshelfScreenTest {
     }
 
     @Test
-    fun whenLoadingBooksFailsThenBookshelfScreenShowsErrorSnackbarMessage() {
+    fun whenLoadingBooksFailsThenBookshelfScreenShowsErrorMessageOnce() {
         val fakeBooksRepository = FakeBooksRepository().apply {
             shouldGetAllSavedBooksFromDbThrowException = true
         }
@@ -331,6 +331,7 @@ class BookshelfScreenTest {
         }
 
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("BookshelfErrorState").assertIsDisplayed()
         composeTestRule.onNodeWithText("Error retrieving saved books.").assertIsDisplayed()
     }
 
@@ -376,6 +377,45 @@ class BookshelfScreenTest {
 
         composeTestRule.onNodeWithTag("BookItem_test-id").performClick()
         assertEquals("test-id", calledBookId)
+    }
+
+    @Test
+    fun whenErrorMessageIsSetThenErrorStateAndRetryButtonAreDisplayed() {
+        val uiState = BookshelfUIState(errorMessage = R.string.getallbooks_error_message)
+
+        composeTestRule.setContent {
+            AppTheme {
+                Bookshelf(
+                    uiState = uiState,
+                    goToSearch = {},
+                    goToHighlight = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("BookshelfErrorState").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("BookshelfRetryButton").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Go ahead, grab a book!").assertDoesNotExist()
+    }
+
+    @Test
+    fun whenRetryButtonIsClickedThenOnRetryIsCalled() {
+        val uiState = BookshelfUIState(errorMessage = R.string.getallbooks_error_message)
+        var onRetryCalled = false
+
+        composeTestRule.setContent {
+            AppTheme {
+                Bookshelf(
+                    uiState = uiState,
+                    goToSearch = {},
+                    goToHighlight = {},
+                    onRetry = { onRetryCalled = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("BookshelfRetryButton").performClick()
+        assertTrue(onRetryCalled)
     }
 
     private fun createTestBookUIState(

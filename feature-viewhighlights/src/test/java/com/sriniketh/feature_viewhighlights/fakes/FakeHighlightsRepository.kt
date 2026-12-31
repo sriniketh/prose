@@ -2,6 +2,8 @@ package com.sriniketh.feature_viewhighlights.fakes
 
 import com.sriniketh.core_data.HighlightsRepository
 import com.sriniketh.core_models.book.Highlight
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -9,34 +11,37 @@ class FakeHighlightsRepository : HighlightsRepository {
 
     var shouldGetAllHighlightsForBookFromDbThrowException = false
     var shouldDeleteHighlightFromDbThrowException = false
-    var bookIdPassed: String? = null
+    var shouldFailAfterEmittingHighlights = false
+    val bookIdsCollected = mutableListOf<String>()
     var deletedHighlightId: String? = null
-    var getAllHighlightsForBookFromDbInvocationCount = 0
+
+    val fakeHighlightSavedOnDateTime: LocalDateTime = LocalDateTime.of(2023, 1, 1, 12, 0)
 
     private val fakeHighlight = Highlight(
         id = "test-highlight-id",
         bookId = "test-book-id",
         text = "Test highlight text",
-        savedOnTimestamp = "2023-01-01 12:00 PM"
+        savedOnEpochMillis = fakeHighlightSavedOnDateTime
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
     )
 
     var highlightsToReturn: List<Highlight> = listOf(fakeHighlight)
 
-    override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> {
-        return Result.success(Unit)
-    }
+    override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> = Result.success(Unit)
 
-    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> {
-        return Result.success(fakeHighlight)
-    }
+    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> = Result.success(fakeHighlight)
 
     override fun getAllHighlightsForBookFromDb(bookId: String): Flow<Result<List<Highlight>>> = flow {
-        bookIdPassed = bookId
-        getAllHighlightsForBookFromDbInvocationCount++
+        bookIdsCollected.add(bookId)
         if (shouldGetAllHighlightsForBookFromDbThrowException) {
             emit(Result.failure(RuntimeException("Get all highlights failed")))
         } else {
             emit(Result.success(highlightsToReturn))
+            if (shouldFailAfterEmittingHighlights) {
+                emit(Result.failure(RuntimeException("Get all highlights failed")))
+            }
         }
     }
 

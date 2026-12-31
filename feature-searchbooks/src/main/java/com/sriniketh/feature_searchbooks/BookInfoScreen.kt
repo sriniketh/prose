@@ -30,10 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalResources
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +37,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,8 +46,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
+import com.sriniketh.core_design.ui.GeneratedPreview
 import com.sriniketh.core_design.ui.components.NavigationBack
 import com.sriniketh.core_design.ui.components.ProseTopAppBar
 import com.sriniketh.core_design.ui.components.gradientPlaceholder
@@ -79,6 +80,7 @@ fun BookInfoScreen(
                     is BookInfoEffect.ShowMessage -> scope.launch {
                         snackbarHostState.showSnackbar(resources.getString(effect.messageRes))
                     }
+
                     BookInfoEffect.NavigateToBookshelf -> onBookAddedToShelf()
                 }
             }
@@ -89,7 +91,8 @@ fun BookInfoScreen(
         modifier = modifier,
         uiState = uiState,
         snackbarHostState = snackbarHostState,
-        goBack = { goBack() }
+        goBack = { goBack() },
+        onAddToShelf = { viewModel.addBookToShelf() }
     )
 }
 
@@ -99,7 +102,8 @@ internal fun BookInfo(
     uiState: BookInfoUiState,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
-    goBack: () -> Unit
+    goBack: () -> Unit,
+    onAddToShelf: () -> Unit = {}
 ) {
     val scrollBehavior = run { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }.let { remember { it } }
     Scaffold(
@@ -115,7 +119,7 @@ internal fun BookInfo(
         },
         floatingActionButton = {
             if (uiState.canAddToShelf) {
-                BookInfoScreenFloatingActionButton(uiState.addBookToShelf)
+                BookInfoScreenFloatingActionButton(onAddToShelf)
             }
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
@@ -134,10 +138,7 @@ internal fun BookInfo(
 }
 
 @Composable
-private fun BookInfoLayout(
-    uiState: BookInfoUiState,
-    contentPadding: PaddingValues
-) {
+private fun BookInfoLayout(uiState: BookInfoUiState, contentPadding: PaddingValues) {
     uiState.book?.let { bookInfo ->
         Column(
             modifier = Modifier
@@ -301,6 +302,7 @@ private fun BookInfoScreenTitle(uiState: BookInfoUiState) {
     }
 }
 
+@GeneratedPreview
 @PreviewLightDark
 @Composable
 internal fun BookInfoScreenPreview() {
@@ -313,19 +315,22 @@ internal fun BookInfoScreenPreview() {
                     thumbnailLink = "https://picsum.photos/200/300",
                     publisher = "some publisher",
                     publishedDate = "23rd January 2021",
-                    description = "some description that's repeated again and again so that we have this long piece of text. some description that's repeated again and again so that we have this long piece of text.",
+                    description = "some description that's repeated again and again so that we have this " +
+                        "long piece of text. " +
+                        "some description that's repeated again and again so that we have this " +
+                        "long piece of text.",
                     pageCount = 215,
                     averageRating = 4.3,
                     ratingsCount = 1227
                 ),
-                canAddToShelf = true,
-                addBookToShelf = {}
+                canAddToShelf = true
             ),
             goBack = {}
         )
     }
 }
 
+@GeneratedPreview
 @PreviewLightDark
 @Composable
 internal fun BookInfoScreenLoadingPreview() {
@@ -336,4 +341,3 @@ internal fun BookInfoScreenLoadingPreview() {
         )
     }
 }
-

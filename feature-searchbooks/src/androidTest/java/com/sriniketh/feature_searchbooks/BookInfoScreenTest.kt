@@ -6,13 +6,13 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.lifecycle.SavedStateHandle
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sriniketh.core_design.ui.theme.AppTheme
 import com.sriniketh.feature_searchbooks.fakes.FakeBooksRepository
@@ -208,15 +208,15 @@ class BookInfoScreenTest {
         var addToShelfCalled = false
         val uiState = BookInfoUiState(
             book = book,
-            canAddToShelf = true,
-            addBookToShelf = { addToShelfCalled = true }
+            canAddToShelf = true
         )
 
         composeTestRule.setContent {
             AppTheme {
                 BookInfo(
                     uiState = uiState,
-                    goBack = {}
+                    goBack = {},
+                    onAddToShelf = { addToShelfCalled = true }
                 )
             }
         }

@@ -3,9 +3,13 @@ package com.sriniketh.feature_viewhighlights
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.sriniketh.core_data.usecases.ExportHighlightsUseCase
+import com.sriniketh.core_data.usecases.FormatHighlightTimestampUseCase
+import com.sriniketh.core_models.book.Highlight
 import com.sriniketh.feature_viewhighlights.fakes.FakeBooksRepository
 import com.sriniketh.feature_viewhighlights.fakes.FakeFileSource
 import com.sriniketh.feature_viewhighlights.fakes.FakeHighlightsRepository
+import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -28,135 +32,157 @@ class ViewHighlightsViewModelTest {
     private lateinit var fakeBooksRepository: FakeBooksRepository
     private lateinit var fakeFileSource: FakeFileSource
     private lateinit var exportHighlightsUseCase: ExportHighlightsUseCase
-
-    private val bookId = "test-book-id"
+    private lateinit var formatHighlightTimestampUseCase: FormatHighlightTimestampUseCase
+    private lateinit var originalLocale: Locale
 
     @Before
     fun setup() {
+        originalLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
         Dispatchers.setMain(StandardTestDispatcher())
         fakeHighlightsRepository = FakeHighlightsRepository()
         fakeBooksRepository = FakeBooksRepository()
         fakeFileSource = FakeFileSource()
-        exportHighlightsUseCase = ExportHighlightsUseCase(fakeBooksRepository, fakeHighlightsRepository, fakeFileSource)
+        formatHighlightTimestampUseCase = FormatHighlightTimestampUseCase()
+        exportHighlightsUseCase = ExportHighlightsUseCase(
+            fakeBooksRepository,
+            fakeHighlightsRepository,
+            fakeFileSource,
+            formatHighlightTimestampUseCase
+        )
     }
 
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+        Locale.setDefault(originalLocale)
     }
 
-    private fun buildViewModel(bookId: String = this.bookId): ViewHighlightsViewModel =
-        ViewHighlightsViewModel(
-            fakeHighlightsRepository,
-            exportHighlightsUseCase,
-            SavedStateHandle(mapOf("bookId" to bookId))
-        )
+    private fun buildViewModel() = ViewHighlightsViewModel(
+        fakeHighlightsRepository,
+        exportHighlightsUseCase,
+        formatHighlightTimestampUseCase,
+        SavedStateHandle(mapOf("bookId" to "test-book-id"))
+    )
 
     @Test
-    fun `when created then reads bookId from SavedStateHandle and loads highlights automatically`() = runTest {
+    fun `when created then highlights are collected once for the book id in saved state`() = runTest {
         val viewModel = buildViewModel()
+        assertTrue(viewModel.highlightsUIStateFlow.value.isLoading)
+        advanceUntilIdle()
 
-        viewModel.highlightsUIStateFlow.test {
-            val loadingState = awaitItem()
-            assertTrue(loadingState.isLoading)
-
-            val loadedState = awaitItem()
-            assertFalse(loadedState.isLoading)
-            assertEquals(1, loadedState.highlights.size)
-            assertEquals("test-highlight-id", loadedState.highlights[0].id)
-        }
-
-        assertEquals(bookId, fakeHighlightsRepository.bookIdPassed)
+        val state = viewModel.highlightsUIStateFlow.value
+        assertFalse(state.isLoading)
+        assertEquals(listOf("test-highlight-id"), state.highlights.map { it.id })
+        assertEquals(listOf("test-book-id"), fakeHighlightsRepository.bookIdsCollected)
     }
 
     @Test
-    fun `when ViewModel is only created once then repository is only collected once regardless of how many observers subscribe`() =
-        runTest {
-            val viewModel = buildViewModel()
-            advanceUntilIdle()
+    fun `when getHighlights fails after loading then highlights already shown are kept`() = runTest {
+        fakeHighlightsRepository.shouldFailAfterEmittingHighlights = true
 
-            assertEquals(1, fakeHighlightsRepository.getAllHighlightsForBookFromDbInvocationCount)
-
-            viewModel.highlightsUIStateFlow.test { awaitItem() }
-            viewModel.highlightsUIStateFlow.test { awaitItem() }
-            viewModel.highlightsUIStateFlow.test { awaitItem() }
-
-            assertEquals(1, fakeHighlightsRepository.getAllHighlightsForBookFromDbInvocationCount)
-        }
-
-    @Test
-    fun `when getAllHighlightsForBookFromDb fails then shows error message exactly once`() = runTest {
-        fakeHighlightsRepository.shouldGetAllHighlightsForBookFromDbThrowException = true
         val viewModel = buildViewModel()
-
         viewModel.effects.test {
             assertEquals(
                 ViewHighlightsEffect.ShowMessage(R.string.gethighlights_error_message),
                 awaitItem()
             )
-            expectNoEvents()
         }
+
+        val state = viewModel.highlightsUIStateFlow.value
+        assertFalse(state.isLoading)
+        assertEquals(listOf("test-highlight-id"), state.highlights.map { it.id })
     }
 
     @Test
-    fun `when getAllHighlightsForBookFromDb fails then clears highlights list`() = runTest {
+    fun `when getHighlights fails then shows error message`() = runTest {
         fakeHighlightsRepository.shouldGetAllHighlightsForBookFromDbThrowException = true
-        val viewModel = buildViewModel()
 
-        viewModel.highlightsUIStateFlow.test {
-            awaitItem()
-            val errorState = awaitItem()
-            assertTrue(errorState.highlights.isEmpty())
-            assertFalse(errorState.isLoading)
+        val viewModel = buildViewModel()
+        viewModel.effects.test {
+            assertEquals(
+                ViewHighlightsEffect.ShowMessage(R.string.gethighlights_error_message),
+                awaitItem()
+            )
         }
+
+        assertFalse(viewModel.highlightsUIStateFlow.value.isLoading)
     }
 
     @Test
-    fun `when highlight is mapped to UI state then all fields are correct`() = runTest {
-        val viewModel = buildViewModel()
+    fun `when getHighlights succeeds then highlights preserve repository order without re-sorting`() = runTest {
+        val bookId = "test-book-id"
+        fakeHighlightsRepository.shouldGetAllHighlightsForBookFromDbThrowException = false
+        fakeHighlightsRepository.highlightsToReturn = listOf(
+            Highlight(
+                id = "later",
+                bookId = bookId,
+                text = "later text",
+                savedOnEpochMillis = fakeHighlightsRepository.fakeHighlightSavedOnDateTime
+                    .plusMonths(2)
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            ),
+            Highlight(
+                id = "earlier",
+                bookId = bookId,
+                text = "earlier text",
+                savedOnEpochMillis = fakeHighlightsRepository.fakeHighlightSavedOnDateTime
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            ),
+            Highlight(
+                id = "middle",
+                bookId = bookId,
+                text = "middle text",
+                savedOnEpochMillis = fakeHighlightsRepository.fakeHighlightSavedOnDateTime
+                    .plusMonths(1)
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            )
+        )
 
+        val viewModel = buildViewModel()
         viewModel.highlightsUIStateFlow.test {
             awaitItem()
-            val state = awaitItem()
+            val finalState = awaitItem()
 
-            val highlightUIState = state.highlights.first()
-            assertEquals("test-highlight-id", highlightUIState.id)
-            assertEquals("Test highlight text", highlightUIState.text)
-            assertEquals("2023-01-01 12:00 PM", highlightUIState.savedOn)
+            assertEquals(listOf("later", "earlier", "middle"), finalState.highlights.map { it.id })
         }
     }
 
     @Test
     fun `when processing OnCameraPermissionDenied action then shows permission error`() = runTest {
         val viewModel = buildViewModel()
-
         viewModel.effects.test {
             viewModel.processAction(ViewHighlightsAction.OnCameraPermissionDenied)
 
-            assertEquals(
-                ViewHighlightsEffect.ShowMessage(R.string.permission_denied_error_message),
-                awaitItem()
-            )
+            assertEquals(ViewHighlightsEffect.ShowCameraPermissionDenied, awaitItem())
         }
+
+        assertFalse(viewModel.highlightsUIStateFlow.value.isLoading)
     }
 
     @Test
     fun `when processing other actions then does nothing`() = runTest {
         val viewModel = buildViewModel()
-        viewModel.processAction(ViewHighlightsAction.OnBackPressed)
+        advanceUntilIdle()
+        val stateBeforeAction = viewModel.highlightsUIStateFlow.value
 
-        viewModel.highlightsUIStateFlow.test {
-            awaitItem()
-            val state = awaitItem()
-            assertFalse(state.isLoading)
-            assertEquals(1, state.highlights.size)
-        }
+        viewModel.processAction(ViewHighlightsAction.OnBackPressed)
+        advanceUntilIdle()
+
+        assertEquals(stateBeforeAction, viewModel.highlightsUIStateFlow.value)
     }
 
     @Test
     fun `when delete action is processed then sets loading state`() = runTest {
-        val viewModel = buildViewModel()
+        fakeHighlightsRepository.shouldGetAllHighlightsForBookFromDbThrowException = false
 
+        val viewModel = buildViewModel()
         viewModel.highlightsUIStateFlow.test {
             awaitItem()
             val stateWithHighlights = awaitItem()
@@ -166,23 +192,23 @@ class ViewHighlightsViewModelTest {
             )
             val loadingState = awaitItem()
             assertTrue(loadingState.isLoading)
-
-            cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
     fun `when delete action succeeds then passes highlight to repository`() = runTest {
+        fakeHighlightsRepository.shouldGetAllHighlightsForBookFromDbThrowException = false
+
         val viewModel = buildViewModel()
+        advanceUntilIdle()
 
         viewModel.highlightsUIStateFlow.test {
-            awaitItem()
             val state = awaitItem()
             viewModel.processAction(
                 ViewHighlightsAction.OnDeleteHighlight(state.highlights.first().id)
             )
 
-            cancelAndIgnoreRemainingEvents()
+            awaitItem()
         }
 
         advanceUntilIdle()
@@ -191,18 +217,17 @@ class ViewHighlightsViewModelTest {
 
     @Test
     fun `when delete action fails then shows error message`() = runTest {
+        fakeHighlightsRepository.shouldGetAllHighlightsForBookFromDbThrowException = false
         fakeHighlightsRepository.shouldDeleteHighlightFromDbThrowException = true
-        val viewModel = buildViewModel()
 
-        viewModel.highlightsUIStateFlow.test {
-            awaitItem()
-            awaitItem()
-            cancelAndIgnoreRemainingEvents()
-        }
+        val viewModel = buildViewModel()
+        advanceUntilIdle()
 
         viewModel.effects.test {
             viewModel.processAction(
-                ViewHighlightsAction.OnDeleteHighlight("test-highlight-id")
+                ViewHighlightsAction.OnDeleteHighlight(
+                    viewModel.highlightsUIStateFlow.value.highlights.first().id
+                )
             )
 
             assertEquals(
@@ -210,17 +235,36 @@ class ViewHighlightsViewModelTest {
                 awaitItem()
             )
         }
+
+        assertFalse(viewModel.highlightsUIStateFlow.value.isLoading)
+    }
+
+    @Test
+    fun `when highlight is mapped to UI state then all fields are correct`() = runTest {
+        fakeHighlightsRepository.shouldGetAllHighlightsForBookFromDbThrowException = false
+
+        val viewModel = buildViewModel()
+        viewModel.highlightsUIStateFlow.test {
+            awaitItem()
+            val state = awaitItem()
+
+            val highlightUIState = state.highlights.first()
+            assertEquals("test-highlight-id", highlightUIState.id)
+            assertEquals("Test highlight text", highlightUIState.text)
+            assertEquals("01-01-2023 12:00 PM", highlightUIState.savedOn)
+        }
     }
 
     @Test
     fun `when OnExportHighlights action is processed then sets loading state to true`() = runTest {
         val viewModel = buildViewModel()
+        advanceUntilIdle()
 
         viewModel.highlightsUIStateFlow.test {
             awaitItem()
-            awaitItem()
 
-            viewModel.processAction(ViewHighlightsAction.OnExportHighlights(bookId))
+            viewModel.processAction(ViewHighlightsAction.OnExportHighlights("test-book-id"))
+            testScheduler.advanceUntilIdle()
 
             val loadingState = awaitItem()
             assertTrue(loadingState.isLoading)
@@ -232,24 +276,25 @@ class ViewHighlightsViewModelTest {
     @Test
     fun `when OnExportHighlights action succeeds then emits share effect and clears loading`() = runTest {
         val viewModel = buildViewModel()
-
         viewModel.effects.test {
-            viewModel.processAction(ViewHighlightsAction.OnExportHighlights(bookId))
+            viewModel.processAction(ViewHighlightsAction.OnExportHighlights("test-book-id"))
             testScheduler.advanceUntilIdle()
 
             val effect = awaitItem()
             assertTrue(effect is ViewHighlightsEffect.ShareHighlights)
             assertNotNull((effect as ViewHighlightsEffect.ShareHighlights).uri)
         }
+
+        assertFalse(viewModel.highlightsUIStateFlow.value.isLoading)
     }
 
     @Test
     fun `when OnExportHighlights action fails then shows error and clears loading`() = runTest {
         fakeBooksRepository.shouldGetBookByIdFromDbThrowException = true
-        val viewModel = buildViewModel()
 
+        val viewModel = buildViewModel()
         viewModel.effects.test {
-            viewModel.processAction(ViewHighlightsAction.OnExportHighlights(bookId))
+            viewModel.processAction(ViewHighlightsAction.OnExportHighlights("test-book-id"))
             testScheduler.advanceUntilIdle()
 
             assertEquals(

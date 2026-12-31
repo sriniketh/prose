@@ -11,17 +11,11 @@ class FakeBooksRepository : BooksRepository {
 
     var shouldGetBookByIdFromDbThrowException = false
 
-    override suspend fun searchForBooks(searchQuery: String): Result<BookSearch> {
-        return Result.failure(NotImplementedError())
-    }
+    override suspend fun searchForBooks(searchQuery: String): Result<BookSearch> = Result.failure(NotImplementedError())
 
-    override suspend fun fetchBookInfo(volumeId: String): Result<Book> {
-        return Result.failure(NotImplementedError())
-    }
+    override suspend fun fetchBookInfo(volumeId: String): Result<Book> = Result.failure(NotImplementedError())
 
-    override suspend fun insertBookIntoDb(book: Book): Result<Unit> {
-        return Result.success(Unit)
-    }
+    override suspend fun insertBookIntoDb(book: Book): Result<Unit> = Result.success(Unit)
 
     override suspend fun doesBookExistInDb(bookId: String): Boolean = true
 
@@ -29,31 +23,27 @@ class FakeBooksRepository : BooksRepository {
         emit(Result.success(emptyList()))
     }
 
-    override suspend fun deleteBookFromDb(book: Book): Result<Unit> {
-        return Result.success(Unit)
-    }
+    override suspend fun deleteBookFromDb(book: Book): Result<Unit> = Result.success(Unit)
 
-    override suspend fun getBookByIdFromDb(bookId: String): Result<Book> {
-        return if (shouldGetBookByIdFromDbThrowException) {
-            Result.failure(NoSuchElementException("Book not found"))
-        } else {
-            Result.success(
-                Book(
-                    id = bookId,
-                    info = BookInfo(
-                        title = "Test Book Title",
-                        subtitle = null,
-                        authors = listOf("Test Author"),
-                        thumbnailLink = null,
-                        publisher = null,
-                        publishedDate = null,
-                        description = null,
-                        pageCount = null,
-                        averageRating = null,
-                        ratingsCount = null
-                    )
+    override suspend fun getBookByIdFromDb(bookId: String): Result<Book> = if (shouldGetBookByIdFromDbThrowException) {
+        Result.failure(NoSuchElementException("Book not found"))
+    } else {
+        Result.success(
+            Book(
+                id = bookId,
+                info = BookInfo(
+                    title = "Test Book Title",
+                    subtitle = null,
+                    authors = listOf("Test Author"),
+                    thumbnailLink = null,
+                    publisher = null,
+                    publishedDate = null,
+                    description = null,
+                    pageCount = null,
+                    averageRating = null,
+                    ratingsCount = null
                 )
             )
-        }
+        )
     }
 }

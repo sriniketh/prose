@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -73,20 +74,52 @@ class SearchBookViewModelTest {
     }
 
     @Test
-    fun `when search for book fails then loading is set to false and error is shown`() = runTest {
+    fun `when search for book fails then error message is set in state and results stay empty`() = runTest {
         fakeBooksRepository.shouldSearchForBooksThrowException = true
 
-        viewModel.effects.test {
-            viewModel.searchForBook("test query")
-            advanceTimeBy(DEBOUNCE_MILLIS + 1)
+        viewModel.searchForBook("test query")
+        advanceUntilIdle()
 
-            assertEquals(
-                SearchBookEffect.ShowMessage(R.string.search_error_message),
-                awaitItem()
-            )
-        }
+        val state = viewModel.searchUiState.value
+        assertFalse(state.isLoading)
+        assertTrue(state.bookUiStates.isEmpty())
+        assertEquals(R.string.search_error_message, state.errorMessage)
+    }
 
-        assertFalse(viewModel.searchUiState.value.isLoading)
+    @Test
+    fun `when a search fails after a successful search then the previous results are cleared`() = runTest {
+        viewModel.searchForBook("dune")
+        advanceUntilIdle()
+        assertEquals(1, viewModel.searchUiState.value.bookUiStates.size)
+
+        fakeBooksRepository.shouldSearchForBooksThrowException = true
+        viewModel.searchForBook("dune messiah")
+        advanceUntilIdle()
+
+        assertEquals(
+            BookSearchUiState(errorMessage = R.string.search_error_message),
+            viewModel.searchUiState.value
+        )
+    }
+
+    @Test
+    fun `when retry is invoked after a failure then the identical query searches again and succeeds`() = runTest {
+        fakeBooksRepository.shouldSearchForBooksThrowException = true
+
+        viewModel.searchForBook("the hobbit")
+        advanceUntilIdle()
+        assertEquals(listOf("the hobbit"), fakeBooksRepository.queriesSearched)
+        assertEquals(R.string.search_error_message, viewModel.searchUiState.value.errorMessage)
+
+        fakeBooksRepository.shouldSearchForBooksThrowException = false
+        viewModel.retrySearch()
+        advanceUntilIdle()
+
+        assertEquals(listOf("the hobbit", "the hobbit"), fakeBooksRepository.queriesSearched)
+        val state = viewModel.searchUiState.value
+        assertNull(state.errorMessage)
+        assertFalse(state.isLoading)
+        assertEquals(1, state.bookUiStates.size)
     }
 
     @Test
@@ -176,18 +209,19 @@ class SearchBookViewModelTest {
     }
 
     @Test
-    fun `when a settled query is re-entered after a brief change within the window then it does not search again`() = runTest {
-        viewModel.searchForBook("the hobbit")
-        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+    fun `when a settled query is re-entered after a brief change within the window then it does not search again`() =
+        runTest {
+            viewModel.searchForBook("the hobbit")
+            advanceTimeBy(DEBOUNCE_MILLIS + 1)
 
-        viewModel.searchForBook("the hobbi")
-        advanceTimeBy(DEBOUNCE_MILLIS / 2)
-        viewModel.searchForBook("the hobbit")
-        advanceTimeBy(DEBOUNCE_MILLIS + 1)
-        advanceUntilIdle()
+            viewModel.searchForBook("the hobbi")
+            advanceTimeBy(DEBOUNCE_MILLIS / 2)
+            viewModel.searchForBook("the hobbit")
+            advanceTimeBy(DEBOUNCE_MILLIS + 1)
+            advanceUntilIdle()
 
-        assertEquals(listOf("the hobbit"), fakeBooksRepository.queriesSearched)
-    }
+            assertEquals(listOf("the hobbit"), fakeBooksRepository.queriesSearched)
+        }
 
     @Test
     fun `when query is too short then no search runs`() = runTest {

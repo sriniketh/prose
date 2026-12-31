@@ -2,17 +2,21 @@ package com.sriniketh.feature_addhighlight
 
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sriniketh.core_data.HighlightsRepository
-import com.sriniketh.core_data.usecases.FormatCurrentDateTimeUseCase
 import com.sriniketh.core_models.book.Highlight
 import com.sriniketh.core_platform.DateTimeSource
 import com.sriniketh.core_platform.FileSource
-import com.sriniketh.core_platform.decodeUri
 import com.sriniketh.core_platform.logTag
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.ZoneId
+import java.util.UUID
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,63 +25,54 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.util.UUID
-import javax.inject.Inject
-import kotlin.coroutines.cancellation.CancellationException
 
 @HiltViewModel
 class EditAndSaveHighlightViewModel @Inject constructor(
     private val dateTimeSource: DateTimeSource,
     private val textAnalyzer: TextAnalyzer,
     private val highlightsRepository: HighlightsRepository,
-    private val formatCurrentDateTimeUseCase: FormatCurrentDateTimeUseCase,
     private val fileSource: FileSource,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     private val _uiState: MutableStateFlow<EditAndSaveHighlightUiState> =
-        MutableStateFlow(
-            EditAndSaveHighlightUiState(
-                highlightText = savedStateHandle.get<String>(DRAFT_HIGHLIGHT_TEXT_ARG).orEmpty()
-            )
-        )
+        MutableStateFlow(EditAndSaveHighlightUiState())
     internal val uiState: StateFlow<EditAndSaveHighlightUiState> =
         _uiState.asStateFlow()
 
     private val _effects = Channel<EditAndSaveHighlightEffect>(Channel.BUFFERED)
     internal val effects: Flow<EditAndSaveHighlightEffect> = _effects.receiveAsFlow()
 
-    private var savedOnTimestamp: String?
-        get() = savedStateHandle.get<String>(SAVED_ON_TIMESTAMP_ARG)
+    private var draftHighlightText: String?
+        get() = savedStateHandle[DRAFT_HIGHLIGHT_TEXT_KEY]
         set(value) {
-            savedStateHandle[SAVED_ON_TIMESTAMP_ARG] = value
+            savedStateHandle[DRAFT_HIGHLIGHT_TEXT_KEY] = value
         }
-    private var hasStartedProcessingImage = false
-    private var hasStartedLoadingHighlight = false
+
+    private var savedOnEpochMillis: Long?
+        get() = savedStateHandle[SAVED_ON_EPOCH_MILLIS_KEY]
+        set(value) {
+            savedStateHandle[SAVED_ON_EPOCH_MILLIS_KEY] = value
+        }
 
     init {
-        val encodedUri = savedStateHandle.get<String>(URI_ARG)
-        val highlightId = savedStateHandle.get<String>(HIGHLIGHT_ID_ARG)
-        val hasDraft = savedStateHandle.get<String>(DRAFT_HIGHLIGHT_TEXT_ARG) != null
+        val imageUri: String? = savedStateHandle[IMAGE_URI_ARG]
+        val highlightId: String? = savedStateHandle[HIGHLIGHT_ID_ARG]
+        val restoredDraft = draftHighlightText
 
-        if (hasDraft) {
-            if (highlightId != null) {
-                _uiState.update { state -> state.copy(screenTitle = R.string.edit_highlight_title_text) }
-            }
-            hasStartedProcessingImage = true
-            hasStartedLoadingHighlight = true
-        } else if (encodedUri != null) {
-            processImageForHighlightText(encodedUri.decodeUri())
-        } else if (highlightId != null) {
-            loadHighlightText(highlightId)
+        if (highlightId != null) {
+            _uiState.update { state -> state.copy(screenTitle = R.string.edit_highlight_title_text) }
+        }
+        when {
+            restoredDraft != null -> _uiState.update { state -> state.copy(highlightText = restoredDraft) }
+            imageUri != null -> processImageForHighlightText(imageUri.toUri())
+            highlightId != null -> loadHighlightText(highlightId)
         }
     }
 
-    internal fun processImageForHighlightText(uri: Uri) {
-        if (hasStartedProcessingImage) return
-        hasStartedProcessingImage = true
-
+    private fun processImageForHighlightText(uri: Uri) {
         _uiState.update { state ->
             state.copy(isLoading = true)
         }
@@ -89,26 +84,27 @@ class EditAndSaveHighlightViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(isLoading = false, highlightText = highlightText)
                 }
-                savedStateHandle[DRAFT_HIGHLIGHT_TEXT_ARG] = highlightText
+                draftHighlightText = highlightText
             } catch (cancellationException: CancellationException) {
                 throw cancellationException
             } catch (_: Exception) {
                 _uiState.update { state ->
                     state.copy(isLoading = false)
                 }
-                _effects.trySend(EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message))
+                _effects.trySend(
+                    EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message)
+                )
             } finally {
-                fileSource.deleteFile(uri)
+                withContext(NonCancellable) {
+                    fileSource.deleteFile(uri)
+                }
             }
         }
     }
 
-    internal fun loadHighlightText(highlightId: String) {
-        if (hasStartedLoadingHighlight) return
-        hasStartedLoadingHighlight = true
-
+    private fun loadHighlightText(highlightId: String) {
         _uiState.update { state ->
-            state.copy(isLoading = true, screenTitle = R.string.edit_highlight_title_text)
+            state.copy(isLoading = true)
         }
         viewModelScope.launch {
             val result = highlightsRepository.loadHighlightFromDb(highlightId)
@@ -120,13 +116,15 @@ class EditAndSaveHighlightViewModel @Inject constructor(
                         highlightText = highlight?.text.orEmpty()
                     )
                 }
-                savedStateHandle[DRAFT_HIGHLIGHT_TEXT_ARG] = highlight?.text.orEmpty()
-                savedOnTimestamp = highlight?.savedOnTimestamp
+                draftHighlightText = highlight?.text.orEmpty()
+                savedOnEpochMillis = highlight?.savedOnEpochMillis
             } else {
                 _uiState.update { state ->
                     state.copy(isLoading = false)
                 }
-                _effects.trySend(EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message))
+                _effects.trySend(
+                    EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message)
+                )
             }
         }
     }
@@ -135,7 +133,7 @@ class EditAndSaveHighlightViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(highlightText = highlightText)
         }
-        savedStateHandle[DRAFT_HIGHLIGHT_TEXT_ARG] = highlightText
+        draftHighlightText = highlightText
     }
 
     internal fun saveHighlight(bookId: String, highlightText: String) {
@@ -164,8 +162,8 @@ class EditAndSaveHighlightViewModel @Inject constructor(
                     id = highlightId,
                     bookId = bookId,
                     text = highlightText,
-                    savedOnTimestamp = savedOnTimestamp
-                        ?: formatCurrentDateTimeUseCase(dateTimeSource.now())
+                    savedOnEpochMillis = savedOnEpochMillis
+                        ?: dateTimeSource.now().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 )
             )
             if (result.isSuccess) {
@@ -183,10 +181,10 @@ class EditAndSaveHighlightViewModel @Inject constructor(
     }
 
     private companion object {
-        private const val URI_ARG = "uri"
-        private const val HIGHLIGHT_ID_ARG = "highlightId"
-        private const val DRAFT_HIGHLIGHT_TEXT_ARG = "draftHighlightText"
-        private const val SAVED_ON_TIMESTAMP_ARG = "savedOnTimestamp"
+        const val IMAGE_URI_ARG = "uri"
+        const val HIGHLIGHT_ID_ARG = "highlightId"
+        const val DRAFT_HIGHLIGHT_TEXT_KEY = "draftHighlightText"
+        const val SAVED_ON_EPOCH_MILLIS_KEY = "savedOnEpochMillis"
     }
 }
 

@@ -9,13 +9,11 @@ import io.mockk.mockk
 class FakeTextAnalyzer : TextAnalyzer {
 
     var shouldThrowException = false
-    var analyzedUri: Uri? = null
+    val analyzedUris = mutableListOf<Uri>()
     var textToReturn = "Fake analyzed text from image"
-    var analyzeImageInvocationCount = 0
 
     override suspend fun analyzeImage(uri: Uri): Text {
-        analyzedUri = uri
-        analyzeImageInvocationCount++
+        analyzedUris.add(uri)
         if (shouldThrowException) {
             throw RuntimeException("Text analysis failed")
         }

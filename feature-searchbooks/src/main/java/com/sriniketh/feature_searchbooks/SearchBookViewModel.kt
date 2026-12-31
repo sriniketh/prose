@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.sriniketh.core_data.BooksRepository
 import com.sriniketh.core_models.book.Book
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -23,27 +27,20 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.receiveAsFlow
-import javax.inject.Inject
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class SearchBookViewModel @Inject constructor(
-    private val booksRepository: BooksRepository
-) : ViewModel() {
+class SearchBookViewModel @Inject constructor(private val booksRepository: BooksRepository) : ViewModel() {
 
     private val _searchUiState: MutableStateFlow<BookSearchUiState> =
         MutableStateFlow(BookSearchUiState())
     internal val searchUiState: StateFlow<BookSearchUiState> = _searchUiState.asStateFlow()
 
-    private val _effects = Channel<SearchBookEffect>(Channel.BUFFERED)
-    internal val effects: Flow<SearchBookEffect> = _effects.receiveAsFlow()
-
     private val queryFlow: MutableStateFlow<String> = MutableStateFlow("")
     private val resetChannel: Channel<Unit> = Channel(Channel.CONFLATED)
+    private val retryChannel: Channel<String> = Channel(Channel.CONFLATED)
+    private var lastSearchedQuery: String? = null
 
     init {
         val searches: Flow<SearchAction> = queryFlow
@@ -51,8 +48,9 @@ class SearchBookViewModel @Inject constructor(
             .debounce(DEBOUNCE_MILLIS)
             .distinctUntilChanged()
             .map { query -> SearchAction.Search(query) }
+        val retries: Flow<SearchAction> = retryChannel.receiveAsFlow().map { query -> SearchAction.Search(query) }
         val resets: Flow<SearchAction> = resetChannel.receiveAsFlow().map { SearchAction.Clear }
-        merge(searches, resets)
+        merge(searches, retries, resets)
             .flatMapLatest { action ->
                 when (action) {
                     is SearchAction.Search -> searchResultsFlow(action.query)
@@ -71,8 +69,13 @@ class SearchBookViewModel @Inject constructor(
         resetChannel.trySend(Unit)
     }
 
+    fun retrySearch() {
+        lastSearchedQuery?.let { query -> retryChannel.trySend(query) }
+    }
+
     private fun searchResultsFlow(query: String): Flow<BookSearchUiState> = flow {
-        emit(_searchUiState.value.copy(isLoading = true))
+        lastSearchedQuery = query
+        emit(_searchUiState.value.copy(isLoading = true, errorMessage = null))
         val result = booksRepository.searchForBooks(query)
         if (result.isSuccess) {
             emit(
@@ -82,8 +85,7 @@ class SearchBookViewModel @Inject constructor(
                 )
             )
         } else {
-            emit(_searchUiState.value.copy(isLoading = false))
-            _effects.trySend(SearchBookEffect.ShowMessage(R.string.search_error_message))
+            emit(BookSearchUiState(errorMessage = R.string.search_error_message))
         }
     }
 
@@ -108,6 +110,7 @@ class SearchBookViewModel @Inject constructor(
 
 internal data class BookSearchUiState(
     val isLoading: Boolean = false,
+    @StringRes val errorMessage: Int? = null,
     val bookUiStates: ImmutableList<BookUiState> = persistentListOf()
 )
 
@@ -118,7 +121,3 @@ internal data class BookUiState(
     val authors: ImmutableList<String>,
     val thumbnailLink: String?
 )
-
-internal sealed interface SearchBookEffect {
-    data class ShowMessage(@StringRes val messageRes: Int) : SearchBookEffect
-}

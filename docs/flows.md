@@ -12,7 +12,7 @@ flow.
 ```
 ProseApplication (@HiltAndroidApp, plants Timber in debug)
   → MainActivity (@AndroidEntryPoint, enableEdgeToEdge, AppTheme)
-    → ProseAppScreen  (SharedTransitionLayout + NavHost, start = "bookshelf")
+    → ProseAppScreen  (SharedTransitionLayout + NavHost, start = Bookshelf)
 ```
 
 - [`ProseApplication.kt`](../app/src/main/java/com/sriniketh/prose/ProseApplication.kt) initializes
@@ -31,9 +31,8 @@ ProseApplication (@HiltAndroidApp, plants Timber in debug)
 ```
 BookshelfScreen
   → BookshelfViewModel.init
-      → BooksRepository.getAllSavedBooksFromDb()        (core-data)
-        → BooksRepository.getAllSavedBooksFromDb(): Flow<Result<List<Book>>>
-          → BookDao.getAllBooks(): Flow<List<BookEntity>>   (Room, core-db)
+      → BooksRepository.getAllSavedBooksFromDb(): Flow<Result<List<Book>>>   (core-data)
+        → BookDao.getAllBooks(): Flow<List<BookEntity>>   (Room, core-db)
       ← entities.map { it.asBook() }  → map to BookUIState (ImmutableList)
 ```
 
@@ -44,9 +43,11 @@ Details:
 - A second `init` collector watches `savedStateHandle[BOOKSHELF_SHOW_ADDED_MESSAGE]`; when the
   add-book flow sets it `true`, a `ShowMessage` effect fires a confirmation snackbar and the flag is
   reset.
-- DB errors map to `Result.failure` (caught in the repository's `.catch`) → `getallbooks` error
-  snackbar.
-- Tapping a book navigates to `view_highlights/{bookId}`; the FAB navigates to `search`.
+- DB errors map to `Result.failure` (caught in the repository's `.catch`) and set
+  `BookshelfUIState.errorMessage`. The screen shows that message with a **Retry** button in place of
+  the list or the empty-shelf text; there is no error snackbar. Retry calls `retryLoadBooks()`, which
+  cancels the previous collector, clears the error, and collects the DB `Flow` again.
+- Tapping a book navigates to `ViewHighlights(bookId)`; the FAB navigates to `Search`.
 
 ---
 
@@ -67,20 +68,26 @@ SearchBookScreen (text field) → SearchBookViewModel.searchForBook(query)
 ```
 
 Details ([`SearchBookViewModel`](../feature-searchbooks/src/main/java/com/sriniketh/feature_searchbooks/SearchBookViewModel.kt)):
-- Query and reset are modeled as a `SearchAction` sealed type and `merge`d into one pipeline.
+- Query, retry, and reset are modeled as a `SearchAction` sealed type and `merge`d into one pipeline.
 - `flatMapLatest` is the key to correctness: when a newer query arrives, the in-flight request for the
   older query is cancelled, so a slow earlier response can never overwrite newer results (the
   search-as-you-type race condition this design fixes).
 - `resetSearch()` emits `SearchAction.Clear`, restoring the empty state.
-- Tapping a result navigates to `book_info/{bookId}`.
+- A failed search replaces the whole state with `BookSearchUiState(errorMessage = …)`, so results from
+  an earlier query are cleared. The screen shows the message with a **Retry** button inside the
+  expanded search bar; there is no error snackbar.
+- `retrySearch()` resends the last searched query through its own channel, which bypasses
+  `debounce` and `distinctUntilChanged` so an identical query can run again.
+- Pressing Search on the keyboard hides the keyboard and keeps the search bar expanded, so results or
+  the error stay visible.
+- Tapping a result navigates to `BookInfo(bookId)`.
 
 ---
 
 ## 3. Book info & add to shelf
 
 ```
-BookInfoScreen → hiltViewModel() populates BookInfoViewModel's SavedStateHandle with bookId
-  → init reads bookId, calls getBookDetail(bookId) once
+BookInfoScreen → BookInfoViewModel init reads bookId from SavedStateHandle, loads once
   → BooksRepository.fetchBookInfo
        → BooksRemoteDataSource.getVolume(volumeId)  → Volume.asBook()
   → BooksRepository.doesBookExistInDb → BookDao.doesBookExist(bookId)   → canAddToShelf = !isInDb
@@ -104,21 +111,35 @@ Details ([`BookInfoViewModel`](../feature-searchbooks/src/main/java/com/sriniket
 ## 4. View highlights
 
 ```
-ViewHighlightsScreen → hiltViewModel() populates ViewHighlightsViewModel's SavedStateHandle with bookId
-  → init collects HighlightsRepository.getAllHighlightsForBookFromDb(bookId) once, for the ViewModel's lifetime
-        → HighlightDao.getAllHighlightsForBook(bookId): Flow<List<HighlightEntity>>
-  ← sortedBy { savedOnTimestamp } → HighlightUIState list
+ViewHighlightsScreen → ViewHighlightsViewModel init reads bookId from SavedStateHandle, collects once
+  → HighlightsRepository.getAllHighlightsForBookFromDb(bookId): Flow<...>
+      → HighlightDao.getAllHighlightsForBook(bookId): Flow<List<HighlightEntity>>
+              (ORDER BY savedOnEpochMillis ASC, in SQL)
+  ← FormatHighlightTimestampUseCase(savedOnEpochMillis) → HighlightUIState list
 ```
 
 Actions are dispatched through `processAction(ViewHighlightsAction)`
 ([`ViewHighlightsViewModel`](../feature-viewhighlights/src/main/java/com/sriniketh/feature_viewhighlights/ViewHighlightsViewModel.kt)):
 - **Delete** → `HighlightsRepository.deleteHighlightFromDb` → `HighlightDao.deleteHighlightById(id)`.
 - **Export** → see flow 6.
-- **Camera permission denied** → `permission_denied` snackbar. The screen's camera-permission
-  launcher requests `CAMERA`; on grant it navigates into the capture flow, on deny it dispatches the
-  denied action.
-- Adding a highlight navigates to `capture_and_crop_image/{bookId}`; editing one navigates to
-  `save_highlight_from_highlight_id/{bookId}/{highlightId}`.
+- **Camera permission** → gated by local Composable state in
+  [`CameraPermissionGate`](../feature-viewhighlights/src/main/java/com/sriniketh/feature_viewhighlights/CameraPermissionGate.kt),
+  not the ViewModel. Each FAB tap checks, in order:
+  1. `CAMERA` is granted → navigate into the capture flow. The live grant is read on every tap, so a
+     grant made in Settings is picked up on return.
+  2. `shouldShowRequestPermissionRationale` is true → rationale `AlertDialog`, whose confirm action
+     requests the permission.
+  3. The last request was a permanent denial → Settings `AlertDialog`, whose confirm action opens
+     `Settings.ACTION_APPLICATION_DETAILS_SETTINGS` for the app.
+  4. Otherwise → request the permission directly.
+
+  A denial counts as permanent only when the rationale flag was true before the request and false
+  after it, so dismissing the system prompt leads to another request. Every denied result also
+  dispatches `OnCameraPermissionDenied`, which shows the `permission_denied` snackbar with an
+  "Open settings" action. That action is the way out when a permanent denial predates the current
+  screen instance, because the flag then reads false both before and after the request.
+- Adding a highlight navigates to `CaptureAndCropImage(bookId)`; editing one navigates to
+  `SaveHighlightFromHighlightId(bookId, highlightId)`.
 
 ---
 
@@ -129,48 +150,59 @@ This is the most involved flow and spans two ViewModels and three navigation des
 ### 5a. Capture & crop
 
 ```
-capture_and_crop_image/{bookId}
+CaptureAndCropImage(bookId)
   → CaptureAndCropImageScreen + CaptureAndCropImageViewModel
-      imageUri = savedStateHandle["imageUri"] ?: FileSource.createNewFile("<uuid>.jpg").also { savedStateHandle["imageUri"] = it }
-                 (cacheDir file, exposed via FileProvider)
-      phase persisted in SavedStateHandle: CAPTURE → CROP → DONE
+      imageUri = FileSource.createNewFile("<uuid>.jpg")
+                 (cacheDir file, exposed via FileProvider; stored in SavedStateHandle,
+                  along with whether the photo has been taken)
       state: CaptureImage → CropImage → ImageCapturedAndCropped
 ```
 
 Steps ([`CaptureAndCropImageViewModel`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/CaptureAndCropImageViewModel.kt),
 [`CaptureAndCropImageScreen`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/CaptureAndCropImageScreen.kt)):
 1. **CaptureImage** — a `TakePicture` activity-result launcher writes the photo into the temp
-   FileProvider URI. On cancel/failure the screen calls `goBack()`.
-2. **CropImage** — `CropImageScreen` (Cropify) lets the user crop; `onImageCropped()` advances state.
-3. **ImageCapturedAndCropped** — a `LaunchedEffect(screenState)` calls `onImageCaptured(uri)`, which
-   URL-encodes the URI and navigates to `save_highlight_from_uri/{bookId}/{encodedUri}` (wrapped in
-   `LaunchedEffect` so a recomposition while already in this state can't re-navigate and duplicate the
-   back-stack entry).
-4. **Cleanup** — `onCleared()` deletes the temp file *unless* the flow completed
-   (`ImageCapturedAndCropped`), so abandoned captures don't leak files. The completed file is handed
-   off to the next screen, which deletes it after OCR.
-5. **Process death** — both `imageUri` and the phase are in `SavedStateHandle`, so a process death
-   mid-crop recreates the ViewModel back into `CropImage` with the same file instead of relaunching
-   the camera.
+   FileProvider URI. On success the screen calls `viewModel.onImageCaptured()`, advancing to
+   `CropImage`; on cancel/failure it calls `goBack()`.
+2. **CropImage** — entering this state runs `GetRotatedBitmapUseCase(imageUri)` (EXIF-aware rotation,
+   off Main via `@IoDispatcher`). [`CropImageScreen`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/CropImageScreen.kt)
+   renders the state's `CropPhoto`: a progress bar while `Loading`, Cropify once `Loaded`, or an error
+   with a **Retake photo** button on `LoadFailed`, which returns to `CaptureImage` and relaunches the
+   camera. A crop calls `viewModel.onImageCropped(bitmap)`, which sets `isSaving` (disabling the crop
+   button and ignoring further crops) and writes the bitmap to a *new* temp file via
+   `SaveCroppedImageUseCase` (also off Main). The original photo is never overwritten, so if the write
+   fails the partial file is deleted, `CaptureAndCropImageEffect.ShowMessage` shows a snackbar, and the
+   user can crop again.
+3. **ImageCapturedAndCropped** — the screen invokes its `onImageCaptured(uri)` callback; the
+   navigation layer ([`ProseAppScreen.kt`](../app/src/main/java/com/sriniketh/prose/ProseAppScreen.kt))
+   navigates to `SaveHighlightFromUri(bookId, uri.toString())`, and Navigation Compose URL-encodes
+   the URI string for the type-safe route. The callback runs in a `LaunchedEffect`, so recomposition
+   can't navigate twice, and the navigation pops `CaptureAndCropImage`, so Back from the editor returns
+   to `ViewHighlights(bookId)`.
+4. **Cleanup** — `onCleared()` always deletes the original photo, off Main, on a short-lived
+   `CoroutineScope(SupervisorJob() + ioDispatcher)` (since `viewModelScope` is already cancelled by the
+   time `onCleared()` runs). The cropped file is handed off to the next screen, which deletes it after
+   OCR.
+5. **Process death** — if the photo had already been taken, the recreated ViewModel reloads it and
+   resumes at `CropImage` instead of relaunching the camera.
 
 ### 5b. OCR & save
 
 ```
-save_highlight_from_uri/{bookId}/{uri}
-  → EditAndSaveHighlightScreen(uri) + EditAndSaveHighlightViewModel
-      hiltViewModel() populates SavedStateHandle with the encoded uri; init decodes it and calls
-      processImageForHighlightText(uri) once (guarded so a second call is a no-op):
+SaveHighlightFromUri(bookId, uri)
+  → EditAndSaveHighlightScreen + EditAndSaveHighlightViewModel
+      init reads uri from SavedStateHandle, then once:
         → TextAnalyzer.analyzeImage(uri)        (ML Kit on-device Latin OCR)
-        → visionText.text.replace("\n", " ")    → editable highlightText, persisted as a draft in
-                                                    SavedStateHandle on every edit
-        finally → FileSource.deleteFile(uri)     (delete the temp image)
+        → visionText.text.replace("\n", " ")    → editable highlightText
+        finally → FileSource.deleteFile(uri)     (delete the temp image, wrapped in
+                                                    withContext(NonCancellable) since it's suspend
+                                                    and must still run even if cancelled)
 
 [user edits text, taps save]
   → saveHighlight(bookId, text)
       → HighlightsRepository.insertHighlightIntoDb
           → HighlightDao.insertHighlight(highlight.asHighlightEntity())  (onConflict = REPLACE)
-      timestamp = FormatCurrentDateTimeUseCase(DateTimeSource.now())
-  → Effect.HighlightSaved → goBack to view_highlights/{bookId}
+      savedOnEpochMillis = DateTimeSource.now().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+  → Effect.HighlightSaved → goBack to ViewHighlights(bookId)
 ```
 
 Details:
@@ -178,26 +210,24 @@ Details:
   wraps the callback-based ML Kit recognizer in `suspendCancellableCoroutine` and closes the
   recognizer on cancellation. OCR runs fully on-device.
 - OCR failure → `image_processing_failure` snackbar; the temp file is deleted in `finally` either way.
-- A new highlight gets a random `UUID` and the current formatted timestamp.
-- The draft `highlightText` (and, for edits, `savedOnTimestamp`) live in `SavedStateHandle`, not just
-  in-memory `StateFlow` state, so an in-progress edit survives process death even though the source
-  image file has already been deleted by the time OCR finishes.
+- The recognized text and every edit are saved as a draft in `SavedStateHandle`. If a draft exists when
+  the ViewModel is created, it is restored and OCR is skipped, because the image is already deleted.
+- A new highlight gets a random `UUID` and the current time as epoch millis (formatting for display
+  happens later, at the view-highlights UI edge, via `FormatHighlightTimestampUseCase`).
 
 ### 5c. Edit an existing highlight
 
 ```
-save_highlight_from_highlight_id/{bookId}/{highlightId}
-  → hiltViewModel() populates SavedStateHandle with highlightId; init calls
-    loadHighlightText(highlightId) once (guarded so a second call is a no-op)
+SaveHighlightFromHighlightId(bookId, highlightId)
+  → EditAndSaveHighlightViewModel init reads highlightId from SavedStateHandle, loads once
       → HighlightsRepository.loadHighlightFromDb → HighlightDao.getHighlightById
-  ← prefilled text + screen title switches to "edit"; original savedOnTimestamp is preserved
+  ← prefilled text + screen title switches to "edit"; original savedOnEpochMillis is preserved
 [save] → updateHighlight(bookId, text, highlightId)   (same UUID → REPLACE updates the row)
 ```
 
 The same [`EditAndSaveHighlightViewModel`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/EditAndSaveHighlightViewModel.kt)
-serves both new and edit cases. For edits, `savedOnTimestamp` is retained (in `SavedStateHandle`) so
-the original capture time is not overwritten, and the existing `highlightId` makes the REPLACE insert
-an update.
+serves both new and edit cases. For edits, `savedOnEpochMillis` is retained in `SavedStateHandle` so the
+original capture time is not overwritten, even after process death, and the existing `highlightId` makes the REPLACE insert an update.
 
 ---
 
@@ -210,20 +240,27 @@ ViewHighlights "share" → ViewHighlightsViewModel.processAction(OnExportHighlig
        highlights = HighlightsRepository.getAllHighlightsForBookFromDb(bookId).first().getOrThrow()
        → build HighlightsExport (book info + highlights)
        → Json { prettyPrint; explicitNulls = false }.encodeToString(...)
-       → FileSource.writeToFile("<title>_export.json", json)   (cacheDir + FileProvider URI)
+       → FileSource.writeToFile("<title>_<bookId>_export.json", json)   (cacheDir + FileProvider URI)
   → Effect.ShareHighlights(uri)
   → screen launches Intent.ACTION_SEND chooser
        (type application/json, EXTRA_STREAM = uri, FLAG_GRANT_READ_URI_PERMISSION)
 ```
 
 Details:
-- [`ExportHighlightsUseCase`](../core-data/src/main/java/com/sriniketh/core_data/usecases/ExportHighlightsUseCase.kt)
-  is one of the few use cases that coordinates **both** repositories. It takes a one-shot snapshot of
+- [`ExportHighlightsUseCase`](../core-data/api/src/main/java/com/sriniketh/core_data/usecases/ExportHighlightsUseCase.kt)
+  is the only use case that coordinates **both** repositories. It takes a one-shot snapshot of
   the highlights `Flow` via `.first()`.
 - The serialized shape is the `*Export` DTO set in
-  [`HighlightsExport.kt`](../core-data/src/main/java/com/sriniketh/core_data/models/HighlightsExport.kt)
+  [`HighlightsExport.kt`](../core-data/api/src/main/java/com/sriniketh/core_data/models/HighlightsExport.kt)
   (kept separate from domain models so the on-disk format is independent of internal types).
-  `explicitNulls = false` omits null fields from the JSON.
+  `explicitNulls = false` omits null fields from the JSON. `HighlightExport.savedOnTimestamp` is a
+  human-readable string produced by `FormatHighlightTimestampUseCase` from the domain
+  `Highlight.savedOnEpochMillis`; the export DTO intentionally stays display-formatted even though
+  storage moved to epoch millis.
+- `<title>` is lowercased, each run of characters other than letters, digits, `_` and `-` becomes
+  one `_`, it is cut to 60 characters, and `_` is trimmed from both ends. The book id keeps names
+  unique across books.
+  `FileSourceImpl` throws `SecurityException` for any path that resolves outside `cacheDir`.
 - The file lands in the app cache dir and is shared through the `${applicationId}.fileProvider`
   declared in [`AndroidManifest.xml`](../app/src/main/AndroidManifest.xml); the share intent grants
   temporary read permission to the receiving app.
@@ -233,12 +270,12 @@ Details:
 
 ## Flow ↔ source map (quick index)
 
-| Flow | Screen / ViewModel | Use case(s) | Data source |
+| Flow | Screen / ViewModel | Use case / repository call(s) | Data source |
 |------|--------------------|-------------|-------------|
 | Bookshelf | `feature-bookshelf` | `BooksRepository.getAllSavedBooksFromDb` | Room `BookDao` (Flow) |
 | Search | `feature-searchbooks` (`SearchBookViewModel`) | `BooksRepository.searchForBooks` | Books API `getVolumes` |
 | Book info / add | `feature-searchbooks` (`BookInfoViewModel`) | `BooksRepository.fetchBookInfo`, `BooksRepository.doesBookExistInDb`, `BooksRepository.insertBookIntoDb` | API `getVolume` + `BookDao` |
-| View highlights | `feature-viewhighlights` | `HighlightsRepository.getAllHighlightsForBookFromDb`, `HighlightsRepository.deleteHighlightFromDb` | Room `HighlightDao` (Flow) |
+| View highlights | `feature-viewhighlights` | `HighlightsRepository.getAllHighlightsForBookFromDb`, `HighlightsRepository.deleteHighlightFromDb`, `FormatHighlightTimestampUseCase` | Room `HighlightDao` (Flow, DB-ordered) |
 | Capture / crop | `feature-addhighlight` (`CaptureAndCropImageViewModel`) | `FileSource.createNewFile`, `FileSource.deleteFile` | `FileSource` (cacheDir) |
-| OCR / save | `feature-addhighlight` (`EditAndSaveHighlightViewModel`) | `HighlightsRepository.insertHighlightIntoDb`, `HighlightsRepository.loadHighlightFromDb`, `FormatCurrentDateTimeUseCase`, `FileSource.deleteFile` | ML Kit + `HighlightDao` |
-| Export / share | `feature-viewhighlights` | `ExportHighlightsUseCase` | both repos + `FileSource` |
+| OCR / save | `feature-addhighlight` (`EditAndSaveHighlightViewModel`) | `HighlightsRepository.insertHighlightIntoDb`, `HighlightsRepository.loadHighlightFromDb`, `FileSource.deleteFile` | ML Kit + `HighlightDao` |
+| Export / share | `feature-viewhighlights` | `ExportHighlightsUseCase`, `FormatHighlightTimestampUseCase` | both repos + `FileSource` |

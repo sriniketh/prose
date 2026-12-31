@@ -16,8 +16,5 @@ interface BooksApi {
     ): Volumes
 
     @GET("books/v1/volumes/{id}")
-    suspend fun volume(
-        @Path("id") volumeId: String,
-        @Query("key") apiKey: String
-    ): Volume
+    suspend fun volume(@Path("id") volumeId: String, @Query("key") apiKey: String): Volume
 }
