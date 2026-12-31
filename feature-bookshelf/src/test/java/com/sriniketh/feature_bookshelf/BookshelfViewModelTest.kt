@@ -87,23 +87,6 @@ class BookshelfViewModelTest {
     }
 
     @Test
-    fun `when initialized and loading fails then show error`() = runTest {
-        fakeBooksRepository.shouldGetAllSavedBooksFromDbThrowException = true
-        val failingViewModel = BookshelfViewModel(fakeBooksRepository, SavedStateHandle())
-
-        failingViewModel.effects.test {
-            assertEquals(
-                BookshelfEffect.ShowMessage(R.string.getallbooks_error_message),
-                awaitItem()
-            )
-        }
-
-        val finalState = failingViewModel.bookshelfUIState.value
-        assertFalse(finalState.isLoading)
-        assertTrue(finalState.books.isEmpty())
-    }
-
-    @Test
     fun `when loading fails then error message is set in state`() = runTest {
         fakeBooksRepository.shouldGetAllSavedBooksFromDbThrowException = true
         val failingViewModel = BookshelfViewModel(fakeBooksRepository, SavedStateHandle())
@@ -114,6 +97,17 @@ class BookshelfViewModelTest {
         assertFalse(finalState.isLoading)
         assertTrue(finalState.books.isEmpty())
         assertEquals(R.string.getallbooks_error_message, finalState.errorMessage)
+    }
+
+    @Test
+    fun `when loading fails then no effect is emitted`() = runTest {
+        fakeBooksRepository.shouldGetAllSavedBooksFromDbThrowException = true
+        val failingViewModel = BookshelfViewModel(fakeBooksRepository, SavedStateHandle())
+
+        failingViewModel.effects.test {
+            advanceUntilIdle()
+            expectNoEvents()
+        }
     }
 
     @Test
@@ -134,24 +128,6 @@ class BookshelfViewModelTest {
         assertFalse(finalState.isLoading)
         assertNull(finalState.errorMessage)
         assertEquals(1, finalState.books.size)
-    }
-
-    @Test
-    fun `when error occurs then effect is delivered once and not re-delivered to a new collector`() = runTest {
-        fakeBooksRepository.shouldGetAllSavedBooksFromDbThrowException = true
-        val failingViewModel = BookshelfViewModel(fakeBooksRepository, SavedStateHandle())
-
-        failingViewModel.effects.test {
-            assertEquals(
-                BookshelfEffect.ShowMessage(R.string.getallbooks_error_message),
-                awaitItem()
-            )
-            expectNoEvents()
-        }
-
-        failingViewModel.effects.test {
-            expectNoEvents()
-        }
     }
 
     @Test

@@ -74,23 +74,6 @@ class SearchBookViewModelTest {
     }
 
     @Test
-    fun `when search for book fails then loading is set to false and error is shown`() = runTest {
-        fakeBooksRepository.shouldSearchForBooksThrowException = true
-
-        viewModel.effects.test {
-            viewModel.searchForBook("test query")
-            advanceTimeBy(DEBOUNCE_MILLIS + 1)
-
-            assertEquals(
-                SearchBookEffect.ShowMessage(R.string.search_error_message),
-                awaitItem()
-            )
-        }
-
-        assertFalse(viewModel.searchUiState.value.isLoading)
-    }
-
-    @Test
     fun `when search for book fails then error message is set in state and results stay empty`() = runTest {
         fakeBooksRepository.shouldSearchForBooksThrowException = true
 
@@ -101,6 +84,22 @@ class SearchBookViewModelTest {
         assertFalse(state.isLoading)
         assertTrue(state.bookUiStates.isEmpty())
         assertEquals(R.string.search_error_message, state.errorMessage)
+    }
+
+    @Test
+    fun `when a search fails after a successful search then the previous results are cleared`() = runTest {
+        viewModel.searchForBook("dune")
+        advanceUntilIdle()
+        assertEquals(1, viewModel.searchUiState.value.bookUiStates.size)
+
+        fakeBooksRepository.shouldSearchForBooksThrowException = true
+        viewModel.searchForBook("dune messiah")
+        advanceUntilIdle()
+
+        assertEquals(
+            BookSearchUiState(errorMessage = R.string.search_error_message),
+            viewModel.searchUiState.value
+        )
     }
 
     @Test

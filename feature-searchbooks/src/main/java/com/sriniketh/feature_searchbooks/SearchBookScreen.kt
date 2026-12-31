@@ -22,8 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,17 +37,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
 import com.sriniketh.core_design.ui.AnimationConstants
 import com.sriniketh.core_design.ui.components.gradientPlaceholder
@@ -58,7 +55,6 @@ import com.sriniketh.core_design.ui.sharedBoundsTransition
 import com.sriniketh.core_design.ui.theme.AppTheme
 import com.sriniketh.core_platform.buildHttpsUri
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.launch
 
 @Composable
 fun SearchBookScreen(
@@ -67,27 +63,10 @@ fun SearchBookScreen(
     goToBookInfo: (String) -> Unit
 ) {
     val uiState: BookSearchUiState by viewModel.searchUiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    LaunchedEffect(Unit) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.effects.collect { effect ->
-                when (effect) {
-                    is SearchBookEffect.ShowMessage -> scope.launch {
-                        snackbarHostState.showSnackbar(resources.getString(effect.messageRes))
-                    }
-                }
-            }
-        }
-    }
 
     SearchBook(
         modifier = modifier,
         uiState = uiState,
-        snackbarHostState = snackbarHostState,
         searchForBooks = { query ->
             viewModel.searchForBook(query)
         },
@@ -107,7 +86,6 @@ fun SearchBookScreen(
 @Composable
 internal fun SearchBook(
     uiState: BookSearchUiState,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
     searchForBooks: (String) -> Unit,
     navigateToBookInfo: (String) -> Unit,
@@ -117,6 +95,7 @@ internal fun SearchBook(
     initiallyExpanded: Boolean = false
 ) {
     val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     var text by rememberSaveable { mutableStateOf(initialQuery) }
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val listState = rememberLazyListState()
@@ -128,8 +107,7 @@ internal fun SearchBook(
     Scaffold(
         modifier = modifier
             .sharedBoundsTransition(key = AnimationConstants.BOOKSHELF_TO_SEARCH_BOUNDS_TRANSITION_KEY)
-            .fillMaxSize(),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+            .fillMaxSize()
     ) { contentPadding ->
         SearchBar(
             modifier = Modifier
@@ -147,7 +125,7 @@ internal fun SearchBook(
                         }
                     },
                     onSearch = {
-                        expanded = false
+                        keyboardController?.hide()
                         if (text.length > 3) {
                             searchForBooks(text)
                         }
@@ -206,6 +184,7 @@ internal fun SearchBook(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         text = stringResource(id = uiState.errorMessage),
                         style = MaterialTheme.typography.bodyLarge
                     )

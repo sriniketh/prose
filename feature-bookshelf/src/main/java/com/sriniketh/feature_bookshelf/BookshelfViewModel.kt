@@ -78,7 +78,6 @@ class BookshelfViewModel @Inject constructor(
                             errorMessage = R.string.getallbooks_error_message
                         )
                     }
-                    _effects.trySend(BookshelfEffect.ShowMessage(R.string.getallbooks_error_message))
                 }
             }
         }

@@ -37,9 +37,6 @@ class SearchBookViewModel @Inject constructor(private val booksRepository: Books
         MutableStateFlow(BookSearchUiState())
     internal val searchUiState: StateFlow<BookSearchUiState> = _searchUiState.asStateFlow()
 
-    private val _effects = Channel<SearchBookEffect>(Channel.BUFFERED)
-    internal val effects: Flow<SearchBookEffect> = _effects.receiveAsFlow()
-
     private val queryFlow: MutableStateFlow<String> = MutableStateFlow("")
     private val resetChannel: Channel<Unit> = Channel(Channel.CONFLATED)
     private val retryChannel: Channel<String> = Channel(Channel.CONFLATED)
@@ -88,8 +85,7 @@ class SearchBookViewModel @Inject constructor(private val booksRepository: Books
                 )
             )
         } else {
-            emit(_searchUiState.value.copy(isLoading = false, errorMessage = R.string.search_error_message))
-            _effects.trySend(SearchBookEffect.ShowMessage(R.string.search_error_message))
+            emit(BookSearchUiState(errorMessage = R.string.search_error_message))
         }
     }
 
@@ -125,7 +121,3 @@ internal data class BookUiState(
     val authors: ImmutableList<String>,
     val thumbnailLink: String?
 )
-
-internal sealed interface SearchBookEffect {
-    data class ShowMessage(@StringRes val messageRes: Int) : SearchBookEffect
-}
