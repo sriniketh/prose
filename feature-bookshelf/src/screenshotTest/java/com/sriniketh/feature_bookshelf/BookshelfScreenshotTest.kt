@@ -74,3 +74,16 @@ fun BookshelfEmpty() {
         )
     }
 }
+
+@PreviewTest
+@ScreenStatePreviews
+@Composable
+fun BookshelfError() {
+    AppTheme {
+        Bookshelf(
+            uiState = BookshelfUIState(errorMessage = R.string.getallbooks_error_message),
+            goToSearch = {},
+            goToHighlight = {}
+        )
+    }
+}

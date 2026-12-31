@@ -78,3 +78,19 @@ fun SearchBookIdle() {
         )
     }
 }
+
+@PreviewTest
+@ScreenStatePreviews
+@Composable
+fun SearchBookError() {
+    AppTheme {
+        SearchBook(
+            uiState = BookSearchUiState(errorMessage = R.string.search_error_message),
+            searchForBooks = {},
+            navigateToBookInfo = {},
+            resetSearch = {},
+            initialQuery = "le guin",
+            initiallyExpanded = true
+        )
+    }
+}
