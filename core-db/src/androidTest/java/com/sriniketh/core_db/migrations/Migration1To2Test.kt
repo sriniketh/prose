@@ -4,6 +4,11 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sriniketh.core_db.BookDatabase
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +24,13 @@ class Migration1To2Test {
         InstrumentationRegistry.getInstrumentation(),
         BookDatabase::class.java
     )
+
+    private val originalLocale = Locale.getDefault()
+
+    @After
+    fun restoreLocale() {
+        Locale.setDefault(originalLocale)
+    }
 
     @Test
     fun migrate1To2_preservesExistingBookAndHighlightRowsIntact() {
@@ -62,12 +74,37 @@ class Migration1To2Test {
             assertEquals("highlight-1", cursor.getString(0))
             assertEquals("book-1", cursor.getString(1))
             assertEquals("Fear is the mind-killer.", cursor.getString(2))
-            val expectedEpochMillis = java.time.LocalDateTime.parse(
-                "08-23-2026 12:00 PM",
-                java.time.format.DateTimeFormatter.ofPattern("MM-dd-yyyy hh:mm a", java.util.Locale.US)
-            ).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            assertEquals(expectedEpochMillis, cursor.getLong(3))
+            assertEquals(LocalDateTime.of(2026, 8, 23, 12, 0).toEpochMillis(), cursor.getLong(3))
         }
+    }
+
+    @Test
+    fun migrate1To2_convertsLowercaseMeridiemTimestampWrittenInUkLocale() {
+        Locale.setDefault(Locale.UK)
+
+        assertEquals(
+            LocalDateTime.of(2026, 8, 23, 13, 5).toEpochMillis(),
+            migrateSingleTimestamp("08-23-2026 01:05 pm")
+        )
+    }
+
+    @Test
+    fun migrate1To2_convertsTimestampWrittenWithLocalizedMeridiemOfDeviceLocale() {
+        Locale.setDefault(Locale.KOREA)
+        val savedOn = LocalDateTime.of(2026, 8, 23, 13, 5)
+        val legacyTimestamp = savedOn.format(DateTimeFormatter.ofPattern("MM-dd-yyyy hh:mm a"))
+
+        assertEquals(savedOn.toEpochMillis(), migrateSingleTimestamp(legacyTimestamp))
+    }
+
+    @Test
+    fun migrate1To2_convertsUsTimestampAfterDeviceLocaleChanged() {
+        Locale.setDefault(Locale.KOREA)
+
+        assertEquals(
+            LocalDateTime.of(2026, 8, 23, 13, 5).toEpochMillis(),
+            migrateSingleTimestamp("08-23-2026 01:05 PM")
+        )
     }
 
     @Test
@@ -196,4 +233,31 @@ class Migration1To2Test {
             assertEquals("highlight-afternoon", cursor.getString(0))
         }
     }
+
+    private fun migrateSingleTimestamp(legacyTimestamp: String): Long {
+        helper.createDatabase(testDbName, 1).apply {
+            execSQL(
+                "INSERT INTO BookEntity (id, title, subtitle, authors, thumbnailLink, publisher, " +
+                    "publishedDate, description, pageCount, averageRating, ratingsCount) VALUES " +
+                    "('book-locale', 'Title', NULL, '', NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
+            )
+            execSQL(
+                "INSERT INTO HighlightEntity (id, bookId, text, savedOnTimestamp) VALUES " +
+                    "('highlight-locale', 'book-locale', 'text', ?)",
+                arrayOf(legacyTimestamp)
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(testDbName, 2, true, MIGRATION_1_2)
+
+        return migratedDb.query(
+            "SELECT savedOnEpochMillis FROM HighlightEntity WHERE id = 'highlight-locale'"
+        ).use { cursor ->
+            assertEquals(true, cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+    }
+
+    private fun LocalDateTime.toEpochMillis(): Long = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }

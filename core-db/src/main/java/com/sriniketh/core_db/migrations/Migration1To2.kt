@@ -2,17 +2,16 @@ package com.sriniketh.core_db.migrations
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.DateTimeParseException
 import java.util.Locale
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 val MIGRATION_1_2: Migration = object : Migration(1, 2) {
-
-    private val legacyTimestampFormatter: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("MM-dd-yyyy hh:mm a", Locale.US)
 
     override fun migrate(db: SupportSQLiteDatabase) {
         migratePipeDelimitedAuthorsToJson(db)
@@ -47,6 +46,7 @@ val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             val savedOnEpochMillis: Long
         )
 
+        val formatters = legacyTimestampFormatters()
         val rows = mutableListOf<LegacyHighlightRow>()
         db.query("SELECT id, bookId, text, savedOnTimestamp FROM HighlightEntity").use { cursor ->
             val idIndex = cursor.getColumnIndexOrThrow("id")
@@ -59,7 +59,7 @@ val MIGRATION_1_2: Migration = object : Migration(1, 2) {
                         id = cursor.getString(idIndex),
                         bookId = cursor.getString(bookIdIndex),
                         text = cursor.getString(textIndex),
-                        savedOnEpochMillis = parseLegacyTimestamp(cursor.getString(timestampIndex))
+                        savedOnEpochMillis = parseLegacyTimestamp(cursor.getString(timestampIndex), formatters)
                     )
                 )
             }
@@ -85,12 +85,23 @@ val MIGRATION_1_2: Migration = object : Migration(1, 2) {
         )
     }
 
-    private fun parseLegacyTimestamp(value: String): Long = try {
-        LocalDateTime.parse(value, legacyTimestampFormatter)
+    private fun legacyTimestampFormatters(): List<DateTimeFormatter> =
+        listOf(Locale.US, Locale.getDefault()).map { locale ->
+            DateTimeFormatterBuilder()
+                .parseCaseInsensitive()
+                .appendPattern("MM-dd-yyyy hh:mm a")
+                .toFormatter(locale)
+        }
+
+    private fun parseLegacyTimestamp(value: String, formatters: List<DateTimeFormatter>): Long =
+        formatters.firstNotNullOfOrNull { formatter -> parseEpochMillisOrNull(value, formatter) } ?: 0L
+
+    private fun parseEpochMillisOrNull(value: String, formatter: DateTimeFormatter): Long? = try {
+        LocalDateTime.parse(value, formatter)
             .atZone(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
-    } catch (_: Exception) {
-        0L
+    } catch (_: DateTimeParseException) {
+        null
     }
 }
