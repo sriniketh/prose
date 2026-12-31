@@ -23,14 +23,14 @@ Preconditions:
 
 ```bash
 adb -s emulator-5580 shell am force-stop com.sriniketh.prose
-.claude/skills/verify-prose/scripts/db.sh "insert into HighlightEntity values ('verify-h1','B1hSG45JCX4C','Fear is the mind-killer.','10-18-2026 12:35 AM');"
+.claude/skills/verify-prose/scripts/db.sh "insert into HighlightEntity values ('verify-h1','B1hSG45JCX4C','Fear is the mind-killer.',1792283700000);"
 adb -s emulator-5580 shell am start -W -n com.sriniketh.prose/.MainActivity
 ```
 
-  `bookId` must equal the stored `BookEntity.id` (`db.sh "select id from BookEntity;"`). The app writes timestamps as `MM-dd-yyyy hh:mm a`; the column is plain text, so use that shape.
+  `bookId` must equal the stored `BookEntity.id` (`db.sh "select id from BookEntity;"`). `savedOnEpochMillis` is an integer column holding epoch milliseconds.
 
 - **highlights-empty.** Before injecting, `U tap "Dune"`, `U wait "No saved highlights"`.
-- **highlights-list.** After injecting and relaunching, `U wait "Dune"`, `U tap "Dune"`, `U wait "Fear is the mind-killer." 15`. The screen also lists `Saved on: ` followed by the stored timestamp. Capture `U shot view-highlights-dune`.
+- **highlights-list.** After injecting and relaunching, `U wait "Dune"`, `U tap "Dune"`, `U wait "Fear is the mind-killer." 15`. The screen also lists `Saved on: ` followed by the stored time formatted as `MM-dd-yyyy hh:mm a` in the device's time zone and locale. Capture `U shot view-highlights-dune`.
 - **highlights-export.** `U tap "Share highlights"` and wait about 3 seconds. The foreground activity is the system chooser: `adb -s emulator-5580 shell dumpsys activity activities | grep topResumedActivity` names `com.android.intentresolver/.ChooserActivity`. Capture `U shot export-chooser`. Read the file back with `adb -s emulator-5580 shell run-as com.sriniketh.prose cat cache/dune_B1hSG45JCX4C_export.json`; it contains `"id": "B1hSG45JCX4C"`, `info.title` `Dune`, and a `highlights` array with `verify-h1` and the injected text. Then `U back` returns to the app.
 - **highlights-delete.** With one injected highlight listed: `U tap "Options Menu"`, `U wait "Delete"`; the menu lists `Copy`, `Edit`, `Delete`. `U tap "Delete"` opens a dialog titled `Delete highlight` with the text `Are you sure you want to remove this highlight from your device?` and buttons `Cancel` and `Delete`. Capture `U shot delete-dialog`.
   - Cancel: `U tap "Cancel"`, `U gone "Delete highlight"`. The highlight is still listed and `db.sh "select count(*) from HighlightEntity;"` prints `1`.

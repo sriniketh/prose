@@ -114,7 +114,8 @@ Details ([`BookInfoViewModel`](../feature-searchbooks/src/main/java/com/sriniket
 ViewHighlightsScreen → ViewHighlightsViewModel.getHighlights(bookId)
   → HighlightsRepository.getAllHighlightsForBookFromDb(bookId): Flow<...>
       → HighlightDao.getAllHighlightsForBook(bookId): Flow<List<HighlightEntity>>
-  ← sortedBy { savedOnTimestamp } → HighlightUIState list
+              (ORDER BY savedOnEpochMillis ASC, in SQL)
+  ← FormatHighlightTimestampUseCase(savedOnEpochMillis) → HighlightUIState list
 ```
 
 Actions are dispatched through `processAction(ViewHighlightsAction)`
@@ -195,7 +196,7 @@ SaveHighlightFromUri(bookId, uri)
   → saveHighlight(bookId, text)
       → HighlightsRepository.insertHighlightIntoDb
           → HighlightDao.insertHighlight(highlight.asHighlightEntity())  (onConflict = REPLACE)
-      timestamp = FormatCurrentDateTimeUseCase(DateTimeSource.now())
+      savedOnEpochMillis = DateTimeSource.now().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
   → Effect.HighlightSaved → goBack to ViewHighlights(bookId)
 ```
 
@@ -204,7 +205,8 @@ Details:
   wraps the callback-based ML Kit recognizer in `suspendCancellableCoroutine` and closes the
   recognizer on cancellation. OCR runs fully on-device.
 - OCR failure → `image_processing_failure` snackbar; the temp file is deleted in `finally` either way.
-- A new highlight gets a random `UUID` and the current formatted timestamp.
+- A new highlight gets a random `UUID` and the current time as epoch millis (formatting for display
+  happens later, at the view-highlights UI edge, via `FormatHighlightTimestampUseCase`).
 
 ### 5c. Edit an existing highlight
 
@@ -212,12 +214,12 @@ Details:
 SaveHighlightFromHighlightId(bookId, highlightId)
   → EditAndSaveHighlightViewModel.loadHighlightText(highlightId)
       → HighlightsRepository.loadHighlightFromDb → HighlightDao.getHighlightById
-  ← prefilled text + screen title switches to "edit"; original savedOnTimestamp is preserved
+  ← prefilled text + screen title switches to "edit"; original savedOnEpochMillis is preserved
 [save] → updateHighlight(bookId, text, highlightId)   (same UUID → REPLACE updates the row)
 ```
 
 The same [`EditAndSaveHighlightViewModel`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/EditAndSaveHighlightViewModel.kt)
-serves both new and edit cases. For edits, `savedOnTimestamp` is retained so the original capture time
+serves both new and edit cases. For edits, `savedOnEpochMillis` is retained so the original capture time
 is not overwritten, and the existing `highlightId` makes the REPLACE insert an update.
 
 ---
@@ -244,7 +246,10 @@ Details:
 - The serialized shape is the `*Export` DTO set in
   [`HighlightsExport.kt`](../core-data/api/src/main/java/com/sriniketh/core_data/models/HighlightsExport.kt)
   (kept separate from domain models so the on-disk format is independent of internal types).
-  `explicitNulls = false` omits null fields from the JSON.
+  `explicitNulls = false` omits null fields from the JSON. `HighlightExport.savedOnTimestamp` is a
+  human-readable string produced by `FormatHighlightTimestampUseCase` from the domain
+  `Highlight.savedOnEpochMillis`; the export DTO intentionally stays display-formatted even though
+  storage moved to epoch millis.
 - `<title>` is lowercased, each run of characters other than letters, digits, `_` and `-` becomes
   one `_`, it is cut to 60 characters, and `_` is trimmed from both ends. The book id keeps names
   unique across books.
@@ -263,7 +268,7 @@ Details:
 | Bookshelf | `feature-bookshelf` | `BooksRepository.getAllSavedBooksFromDb` | Room `BookDao` (Flow) |
 | Search | `feature-searchbooks` (`SearchBookViewModel`) | `BooksRepository.searchForBooks` | Books API `getVolumes` |
 | Book info / add | `feature-searchbooks` (`BookInfoViewModel`) | `BooksRepository.fetchBookInfo`, `BooksRepository.doesBookExistInDb`, `BooksRepository.insertBookIntoDb` | API `getVolume` + `BookDao` |
-| View highlights | `feature-viewhighlights` | `HighlightsRepository.getAllHighlightsForBookFromDb`, `HighlightsRepository.deleteHighlightFromDb` | Room `HighlightDao` (Flow) |
+| View highlights | `feature-viewhighlights` | `HighlightsRepository.getAllHighlightsForBookFromDb`, `HighlightsRepository.deleteHighlightFromDb`, `FormatHighlightTimestampUseCase` | Room `HighlightDao` (Flow, DB-ordered) |
 | Capture / crop | `feature-addhighlight` (`CaptureAndCropImageViewModel`) | `FileSource.createNewFile`, `FileSource.deleteFile` | `FileSource` (cacheDir) |
-| OCR / save | `feature-addhighlight` (`EditAndSaveHighlightViewModel`) | `HighlightsRepository.insertHighlightIntoDb`, `HighlightsRepository.loadHighlightFromDb`, `FormatCurrentDateTimeUseCase`, `FileSource.deleteFile` | ML Kit + `HighlightDao` |
-| Export / share | `feature-viewhighlights` | `ExportHighlightsUseCase` | both repos + `FileSource` |
+| OCR / save | `feature-addhighlight` (`EditAndSaveHighlightViewModel`) | `HighlightsRepository.insertHighlightIntoDb`, `HighlightsRepository.loadHighlightFromDb`, `FileSource.deleteFile` | ML Kit + `HighlightDao` |
+| Export / share | `feature-viewhighlights` | `ExportHighlightsUseCase`, `FormatHighlightTimestampUseCase` | both repos + `FileSource` |

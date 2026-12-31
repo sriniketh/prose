@@ -27,13 +27,13 @@ class HighlightsRepositoryImplTest {
             id = "possim",
             bookId = "eius",
             text = "ignota",
-            savedOnTimestamp = "diam"
+            savedOnEpochMillis = 111L
         )
         val highlightEntity = HighlightEntity(
             id = "possim",
             bookId = "eius",
             text = "ignota",
-            savedOnTimestamp = "diam"
+            savedOnEpochMillis = 111L
         )
 
         highlightDao.shouldInsertHighlightThrowException = false
@@ -49,7 +49,7 @@ class HighlightsRepositoryImplTest {
             id = "possim",
             bookId = "eius",
             text = "ignota",
-            savedOnTimestamp = "diam"
+            savedOnEpochMillis = 111L
         )
 
         highlightDao.shouldInsertHighlightThrowException = true
@@ -66,7 +66,7 @@ class HighlightsRepositoryImplTest {
             id = "someid",
             bookId = "eius",
             text = "ignota",
-            savedOnTimestamp = "diam"
+            savedOnEpochMillis = 111L
         )
         highlightDao.highlightEntityToReturn = highlightEntity
         highlightDao.shouldGetHighlightByIdThrowException = false
@@ -77,7 +77,7 @@ class HighlightsRepositoryImplTest {
         assertEquals("someid", highlight?.id)
         assertEquals("eius", highlight?.bookId)
         assertEquals("ignota", highlight?.text)
-        assertEquals("diam", highlight?.savedOnTimestamp)
+        assertEquals(111L, highlight?.savedOnEpochMillis)
     }
 
     @Test
@@ -100,7 +100,7 @@ class HighlightsRepositoryImplTest {
                     id = "iaculis",
                     bookId = "pellentesque",
                     text = "nisi",
-                    savedOnTimestamp = "vim"
+                    savedOnEpochMillis = 222L
                 )
             )
             highlightsRepositoryImpl.getAllHighlightsForBookFromDb("someId").test {
@@ -112,7 +112,7 @@ class HighlightsRepositoryImplTest {
                 assertEquals("iaculis", highlight?.id)
                 assertEquals("pellentesque", highlight?.bookId)
                 assertEquals("nisi", highlight?.text)
-                assertEquals("vim", highlight?.savedOnTimestamp)
+                assertEquals(222L, highlight?.savedOnEpochMillis)
                 awaitComplete()
             }
             assertEquals("someId", highlightDao.bookIdPassed)
@@ -127,7 +127,7 @@ class HighlightsRepositoryImplTest {
                     id = "iaculis",
                     bookId = "pellentesque",
                     text = "nisi",
-                    savedOnTimestamp = "vim"
+                    savedOnEpochMillis = 222L
                 )
             )
 
@@ -167,7 +167,7 @@ class HighlightsRepositoryImplTest {
             id = "possim",
             bookId = "eius",
             text = "ignota",
-            savedOnTimestamp = "diam"
+            savedOnEpochMillis = 111L
         )
         highlightDao.shouldInsertHighlightSuspendForever = true
         assertPropagatesCancellation { highlightsRepositoryImpl.insertHighlightIntoDb(highlight) }

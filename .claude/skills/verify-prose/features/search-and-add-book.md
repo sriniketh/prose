@@ -27,7 +27,7 @@ Preconditions:
 - **search-results.** `U tap "Search for a book"`, `U type "dune"`, `U wait "Frank Herbert" 20`, `U hide-keyboard`. The list contains a `Dune` card with author `Frank Herbert`. Capture `U shot search-results-dune` and `U tree search-results-dune`.
 - **book-info.** `U tap "Dune"`, `U wait "Add to shelf" 20`. The screen shows the title `Dune`, `Frank Herbert`, publisher `Penguin`, a description, and `Ratings: <n>/5.0 out of <m> reviews`. Capture `U shot book-info-dune`.
 - **add-to-shelf.** `U tap "Add to shelf"`, then `U wait "Bookshelf"`. The bookshelf lists a `Dune` card with `Frank Herbert`. Capture `U shot bookshelf-after-add`.
-- **add-persisted.** `db.sh "select id, title, authors from BookEntity;"` prints `B1hSG45JCX4C|Dune|Frank Herbert`. Confirm the row id matches the book the UI showed.
+- **add-persisted.** `db.sh "select id, title, authors from BookEntity;"` prints `B1hSG45JCX4C|Dune|["Frank Herbert"]`. Confirm the row id matches the book the UI showed.
 - **add-message.** Right after `U tap "Add to shelf"`, run `U wait "Book has been added to shelf!" 6`. It should succeed on the bookshelf. As of 2026-10-18 it times out; this sub-feature fails (see Gotchas). Do not weaken it to pass.
 - **Second book.** Repeat from `search-open` with `hamlet` and wait for `William Shakespeare`; the bookshelf then lists both books and `select title from BookEntity order by title;` returns both.
 

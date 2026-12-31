@@ -77,7 +77,7 @@ actually done), so a feature only ever compiles against interfaces and use cases
   [`models/`](../core-data/api/src/main/java/com/sriniketh/core_data/models). ViewModels inject the
   repository interfaces directly for single-repository operations; use cases exist only where logic
   spans sources or is worth sharing — `ExportHighlightsUseCase` (both repositories + `FileSource`)
-  and `FormatCurrentDateTimeUseCase`. Depends only on `core-models` and `core-platform` — never on
+  and `FormatHighlightTimestampUseCase`. Depends only on `core-models` and `core-platform` — never on
   `core-network` or `core-db`.
 - **`core-data:impl`** — `*Impl` classes
   ([`BooksRepositoryImpl`](../core-data/impl/src/main/java/com/sriniketh/core_data/impl/BooksRepositoryImpl.kt),
