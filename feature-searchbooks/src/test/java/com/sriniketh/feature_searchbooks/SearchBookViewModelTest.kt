@@ -176,18 +176,19 @@ class SearchBookViewModelTest {
     }
 
     @Test
-    fun `when a settled query is re-entered after a brief change within the window then it does not search again`() = runTest {
-        viewModel.searchForBook("the hobbit")
-        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+    fun `when a settled query is re-entered after a brief change within the window then it does not search again`() =
+        runTest {
+            viewModel.searchForBook("the hobbit")
+            advanceTimeBy(DEBOUNCE_MILLIS + 1)
 
-        viewModel.searchForBook("the hobbi")
-        advanceTimeBy(DEBOUNCE_MILLIS / 2)
-        viewModel.searchForBook("the hobbit")
-        advanceTimeBy(DEBOUNCE_MILLIS + 1)
-        advanceUntilIdle()
+            viewModel.searchForBook("the hobbi")
+            advanceTimeBy(DEBOUNCE_MILLIS / 2)
+            viewModel.searchForBook("the hobbit")
+            advanceTimeBy(DEBOUNCE_MILLIS + 1)
+            advanceUntilIdle()
 
-        assertEquals(listOf("the hobbit"), fakeBooksRepository.queriesSearched)
-    }
+            assertEquals(listOf("the hobbit"), fakeBooksRepository.queriesSearched)
+        }
 
     @Test
     fun `when query is too short then no search runs`() = runTest {

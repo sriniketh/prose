@@ -50,8 +50,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import com.sriniketh.core_design.ui.AnimationConstants
 import com.sriniketh.core_design.ui.GeneratedPreview
@@ -59,6 +57,8 @@ import com.sriniketh.core_design.ui.components.gradientPlaceholder
 import com.sriniketh.core_design.ui.sharedBoundsTransition
 import com.sriniketh.core_design.ui.theme.AppTheme
 import com.sriniketh.core_platform.buildHttpsUri
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 
 @Composable
 fun SearchBookScreen(
@@ -108,11 +108,13 @@ internal fun SearchBook(
     modifier: Modifier = Modifier,
     searchForBooks: (String) -> Unit,
     navigateToBookInfo: (String) -> Unit,
-    resetSearch: () -> Unit
+    resetSearch: () -> Unit,
+    initialQuery: String = "",
+    initiallyExpanded: Boolean = false
 ) {
     val focusRequester = remember { FocusRequester() }
-    var text by rememberSaveable { mutableStateOf("") }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf(initialQuery) }
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(uiState.bookUiStates) {

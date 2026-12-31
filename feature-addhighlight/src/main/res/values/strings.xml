@@ -9,4 +9,7 @@
     <string name="done_button_label">Done</string>
     <string name="save_highlight_error_message">Error saving highlight.</string>
     <string name="image_processing_failure_error_message">Error processing image for highlight text.</string>
+    <string name="crop_image_error_message">Error cropping image. Please try again.</string>
+    <string name="photo_load_error_message">Error loading photo.</string>
+    <string name="retake_photo_button_label">Retake photo</string>
 </resources>

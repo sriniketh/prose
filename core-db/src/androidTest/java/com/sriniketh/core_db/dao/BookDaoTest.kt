@@ -36,10 +36,7 @@ class BookDaoTest {
         database.close()
     }
 
-    private fun createBook(
-        id: String = "book-1",
-        title: String = "Dune"
-    ) = BookEntity(
+    private fun createBook(id: String = "book-1", title: String = "Dune") = BookEntity(
         id = id,
         title = title,
         subtitle = "subtitle",

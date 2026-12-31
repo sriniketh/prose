@@ -70,23 +70,22 @@ class BookInfoViewModelTest {
     }
 
     @Test
-    fun `when get book detail succeeds and book exists then can add to shelf is set to false`() =
-        runTest {
-            fakeBooksRepository.doesBookExistResult = true
+    fun `when get book detail succeeds and book exists then can add to shelf is set to false`() = runTest {
+        fakeBooksRepository.doesBookExistResult = true
 
-            viewModel.uiState.test {
-                awaitItem()
+        viewModel.uiState.test {
+            awaitItem()
 
-                viewModel.getBookDetail("test-volume-id")
+            viewModel.getBookDetail("test-volume-id")
 
-                skipItems(1)
+            skipItems(1)
 
-                val successState = awaitItem()
-                assertFalse(successState.isLoading)
-                assertNotNull(successState.book)
-                assertFalse(successState.canAddToShelf)
-            }
+            val successState = awaitItem()
+            assertFalse(successState.isLoading)
+            assertNotNull(successState.book)
+            assertFalse(successState.canAddToShelf)
         }
+    }
 
     @Test
     fun `when get book detail fails then loading is set to false and error is shown`() = runTest {
@@ -125,7 +124,7 @@ class BookInfoViewModelTest {
         assertNotNull(currentState.book)
         assertTrue(currentState.canAddToShelf)
 
-        currentState.addBookToShelf()
+        viewModel.addBookToShelf()
         advanceUntilIdle()
 
         assertNotNull(fakeBooksRepository.insertedBook)
@@ -142,7 +141,7 @@ class BookInfoViewModelTest {
         val beforeAddState = viewModel.uiState.value
         assertTrue(beforeAddState.canAddToShelf)
 
-        beforeAddState.addBookToShelf()
+        viewModel.addBookToShelf()
         advanceUntilIdle()
 
         val afterAddState = viewModel.uiState.value
@@ -156,10 +155,8 @@ class BookInfoViewModelTest {
         viewModel.getBookDetail("test-volume-id")
         advanceUntilIdle()
 
-        val addToShelf = viewModel.uiState.value.addBookToShelf
-
         viewModel.effects.test {
-            addToShelf()
+            viewModel.addBookToShelf()
 
             assertEquals(
                 BookInfoEffect.NavigateToBookshelf,
@@ -175,13 +172,11 @@ class BookInfoViewModelTest {
         viewModel.getBookDetail("test-volume-id")
         advanceUntilIdle()
 
-        val addToShelf = viewModel.uiState.value.addBookToShelf
-
         viewModel.uiState.test {
             val currentState = awaitItem()
             assertFalse(currentState.isLoading)
 
-            addToShelf()
+            viewModel.addBookToShelf()
 
             val loadingState = awaitItem()
             assertTrue(loadingState.isLoading)
@@ -198,10 +193,8 @@ class BookInfoViewModelTest {
         viewModel.getBookDetail("test-volume-id")
         advanceUntilIdle()
 
-        val addToShelf = viewModel.uiState.value.addBookToShelf
-
         viewModel.effects.test {
-            addToShelf()
+            viewModel.addBookToShelf()
 
             assertEquals(
                 BookInfoEffect.ShowMessage(R.string.add_to_bookshelf_error_message),
