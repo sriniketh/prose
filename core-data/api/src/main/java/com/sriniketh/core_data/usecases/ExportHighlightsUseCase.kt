@@ -21,6 +21,9 @@ private val exportJson = Json {
     explicitNulls = false
 }
 
+private val unsafeFileNameCharacters = Regex("[^\\p{L}\\p{M}\\p{N}_-]+")
+private const val MAX_FILE_NAME_TITLE_LENGTH = 60
+
 class ExportHighlightsUseCase @Inject constructor(
     private val booksRepository: BooksRepository,
     private val highlightsRepository: HighlightsRepository,
@@ -58,8 +61,10 @@ class ExportHighlightsUseCase @Inject constructor(
 
         val sanitizedTitle = book.info.title
             .lowercase()
-            .replace(Regex("[^a-z0-9_-]"), "_")
-        val fileName = "${sanitizedTitle}_export.json"
+            .replace(unsafeFileNameCharacters, "_")
+            .take(MAX_FILE_NAME_TITLE_LENGTH)
+            .trim('_')
+        val fileName = "${sanitizedTitle}_${book.id}_export.json"
         val uri = fileSource.writeToFile(fileName, json)
         Result.success(uri)
     } catch (cancellationException: CancellationException) {
