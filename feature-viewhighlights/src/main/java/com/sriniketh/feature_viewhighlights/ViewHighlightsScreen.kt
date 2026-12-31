@@ -1,7 +1,12 @@
 package com.sriniketh.feature_viewhighlights
 
+import android.Manifest
+import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -31,8 +36,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -50,6 +57,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -59,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -87,6 +96,15 @@ fun ViewHighlightsScreen(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val openAppSettings = {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+        )
+    }
 
     val shareLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -98,6 +116,19 @@ fun ViewHighlightsScreen(
                 when (effect) {
                     is ViewHighlightsEffect.ShowMessage -> scope.launch {
                         snackbarHostState.showSnackbar(resources.getString(effect.messageRes))
+                    }
+
+                    is ViewHighlightsEffect.ShowCameraPermissionDenied -> scope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = resources.getString(R.string.permission_denied_error_message),
+                            actionLabel = resources.getString(
+                                R.string.camera_permission_settings_positive_button_label
+                            ),
+                            duration = SnackbarDuration.Long
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            openAppSettings()
+                        }
                     }
 
                     is ViewHighlightsEffect.ShareHighlights -> {
@@ -118,6 +149,14 @@ fun ViewHighlightsScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         bookId = bookId,
+        isCameraPermissionGranted = {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        },
+        shouldShowCameraPermissionRationale = {
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
+        },
+        onOpenAppSettings = openAppSettings,
         onAction = { action ->
             when (action) {
                 is ViewHighlightsAction.OnBackPressed -> {
@@ -145,18 +184,11 @@ internal fun ViewHighlights(
     bookId: String,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
+    isCameraPermissionGranted: () -> Boolean = { false },
+    shouldShowCameraPermissionRationale: () -> Boolean = { false },
+    onOpenAppSettings: () -> Unit = {},
     onAction: (ViewHighlightsAction) -> Unit
 ) {
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { granted ->
-            if (granted) {
-                onAction(ViewHighlightsAction.OnCameraPermissionGranted)
-            } else {
-                onAction(ViewHighlightsAction.OnCameraPermissionDenied)
-            }
-        }
-    )
     val coroutineScope: CoroutineScope = rememberCoroutineScope()
     val clipboard: Clipboard = LocalClipboard.current
 
@@ -194,16 +226,24 @@ internal fun ViewHighlights(
             )
         },
         floatingActionButton = {
-            if (shouldFabBeVisible) {
-                FloatingActionButton(
-                    onClick = { cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA) },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ) {
-                    Icon(
-                        painter = painterResource(com.sriniketh.core_design.R.drawable.ic_add),
-                        contentDescription = stringResource(id = R.string.add_fab_cont_desc)
-                    )
+            CameraPermissionGate(
+                isPermissionGranted = isCameraPermissionGranted,
+                shouldShowRationale = shouldShowCameraPermissionRationale,
+                onOpenAppSettings = onOpenAppSettings,
+                onPermissionGranted = { onAction(ViewHighlightsAction.OnCameraPermissionGranted) },
+                onPermissionDenied = { onAction(ViewHighlightsAction.OnCameraPermissionDenied) }
+            ) { withCameraPermission ->
+                if (shouldFabBeVisible) {
+                    FloatingActionButton(
+                        onClick = withCameraPermission,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Icon(
+                            painter = painterResource(com.sriniketh.core_design.R.drawable.ic_add),
+                            contentDescription = stringResource(id = R.string.add_fab_cont_desc)
+                        )
+                    }
                 }
             }
         },
