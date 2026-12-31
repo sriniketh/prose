@@ -7,6 +7,8 @@ import com.sriniketh.core_models.book.Highlight
 import com.sriniketh.feature_viewhighlights.fakes.FakeBooksRepository
 import com.sriniketh.feature_viewhighlights.fakes.FakeFileSource
 import com.sriniketh.feature_viewhighlights.fakes.FakeHighlightsRepository
+import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -20,8 +22,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.ZoneId
-import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewHighlightsViewModelTest {

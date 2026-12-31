@@ -1,14 +1,26 @@
 package com.sriniketh.feature_addhighlight
 
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import app.cash.turbine.test
 import com.sriniketh.feature_addhighlight.fakes.FakeFileSource
+import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import java.io.FileNotFoundException
+import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,19 +31,47 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CaptureAndCropImageViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
     private lateinit var fakeFileSource: FakeFileSource
     private lateinit var savedStateHandle: SavedStateHandle
+    private lateinit var getRotatedBitmapUseCase: GetRotatedBitmapUseCase
+    private lateinit var saveCroppedImageUseCase: SaveCroppedImageUseCase
+    private lateinit var contentResolver: ContentResolver
+    private lateinit var context: Context
     private lateinit var viewModel: CaptureAndCropImageViewModel
+    private lateinit var imageUri: Uri
+    private val croppedImageUri = mockk<Uri>()
+    private val rotatedBitmap = mockk<Bitmap>()
+    private val croppedBitmap = mockk<Bitmap>()
+
+    private fun buildViewModel(
+        fileSource: FakeFileSource = fakeFileSource,
+        savedStateHandle: SavedStateHandle = this.savedStateHandle
+    ): CaptureAndCropImageViewModel = CaptureAndCropImageViewModel(
+        fileSource = fileSource,
+        getRotatedBitmapUseCase = getRotatedBitmapUseCase,
+        saveCroppedImageUseCase = saveCroppedImageUseCase,
+        savedStateHandle = savedStateHandle,
+        ioDispatcher = testDispatcher
+    )
 
     @Before
     fun setup() {
-        Dispatchers.setMain(StandardTestDispatcher())
+        Dispatchers.setMain(testDispatcher)
         fakeFileSource = FakeFileSource()
         savedStateHandle = SavedStateHandle()
-        viewModel = CaptureAndCropImageViewModel(
-            fileSource = fakeFileSource,
-            savedStateHandle = savedStateHandle
-        )
+        contentResolver = mockk()
+        context = mockk()
+        every { context.contentResolver } returns contentResolver
+        getRotatedBitmapUseCase = mockk()
+        coEvery { getRotatedBitmapUseCase(any()) } returns rotatedBitmap
+        saveCroppedImageUseCase = SaveCroppedImageUseCase(context, fakeFileSource, testDispatcher)
+
+        viewModel = buildViewModel()
+        imageUri = (viewModel.screenState.value as CaptureAndCropImageScreenState.CaptureImage).imageUri
+        every { contentResolver.openOutputStream(croppedImageUri) } returns mockk<OutputStream>(relaxed = true)
+        every { croppedBitmap.compress(any(), any(), any()) } returns true
     }
 
     @After
@@ -62,7 +102,7 @@ class CaptureAndCropImageViewModelTest {
         val existingUri = mockk<Uri>()
         val restoredFileSource = FakeFileSource()
         val restoredSavedStateHandle = SavedStateHandle(mapOf("imageUri" to existingUri))
-        val restoredViewModel = CaptureAndCropImageViewModel(
+        val restoredViewModel = buildViewModel(
             fileSource = restoredFileSource,
             savedStateHandle = restoredSavedStateHandle
         )
@@ -73,58 +113,130 @@ class CaptureAndCropImageViewModelTest {
         assertTrue(restoredFileSource.createdFileNames.isEmpty())
     }
 
-    @Test
-    fun `when image captured then state transitions to crop image with same uri`() {
-        val initialUri =
-            (viewModel.screenState.value as CaptureAndCropImageScreenState.CaptureImage).imageUri
+    private fun TestScope.captureAndLoadPhoto() {
+        fakeFileSource.uriToReturnForNewFile = croppedImageUri
+        viewModel.onImageCaptured()
+        advanceUntilIdle()
+    }
 
+    @Test
+    fun `when image captured then crop screen shows loading until photo is loaded`() = runTest {
         viewModel.onImageCaptured()
 
         assertEquals(
-            CaptureAndCropImageScreenState.CropImage(initialUri),
+            CaptureAndCropImageScreenState.CropImage(photo = CropPhoto.Loading),
+            viewModel.screenState.value
+        )
+
+        advanceUntilIdle()
+
+        assertEquals(
+            CaptureAndCropImageScreenState.CropImage(photo = CropPhoto.Loaded(rotatedBitmap)),
             viewModel.screenState.value
         )
     }
 
     @Test
-    fun `when image cropped then state transitions to image captured and cropped with same uri`() {
-        val initialUri =
-            (viewModel.screenState.value as CaptureAndCropImageScreenState.CaptureImage).imageUri
-        viewModel.onImageCaptured()
-
-        viewModel.onImageCropped()
+    fun `when photo fails to load then retaking it returns to capture with same uri and recovers`() = runTest {
+        coEvery { getRotatedBitmapUseCase(imageUri) } returns null
+        captureAndLoadPhoto()
 
         assertEquals(
-            CaptureAndCropImageScreenState.ImageCapturedAndCropped(initialUri),
+            CaptureAndCropImageScreenState.CropImage(photo = CropPhoto.LoadFailed),
+            viewModel.screenState.value
+        )
+
+        viewModel.onRetakePhoto()
+
+        assertEquals(CaptureAndCropImageScreenState.CaptureImage(imageUri), viewModel.screenState.value)
+
+        coEvery { getRotatedBitmapUseCase(imageUri) } returns rotatedBitmap
+        captureAndLoadPhoto()
+
+        assertEquals(
+            CaptureAndCropImageScreenState.CropImage(photo = CropPhoto.Loaded(rotatedBitmap)),
             viewModel.screenState.value
         )
     }
 
     @Test
-    fun `when cleared before image is captured and cropped then file is deleted and saved state is cleared`() {
-        val initialUri =
-            (viewModel.screenState.value as CaptureAndCropImageScreenState.CaptureImage).imageUri
-        val viewModelStore = ViewModelStore()
-        viewModelStore.put("key", viewModel)
+    fun `when image cropped then cropped file is handed off and original is never written to`() = runTest {
+        captureAndLoadPhoto()
 
-        viewModelStore.clear()
+        viewModel.onImageCropped(croppedBitmap)
+        advanceUntilIdle()
 
-        assertTrue(fakeFileSource.deletedUris.contains(initialUri))
+        assertEquals(
+            CaptureAndCropImageScreenState.ImageCapturedAndCropped(croppedImageUri),
+            viewModel.screenState.value
+        )
+        verify(exactly = 0) { contentResolver.openOutputStream(imageUri) }
+    }
+
+    @Test
+    fun `when saving cropped image throws then message is shown and retrying succeeds`() = runTest {
+        every { contentResolver.openOutputStream(croppedImageUri) } throws FileNotFoundException()
+        captureAndLoadPhoto()
+
+        viewModel.effects.test {
+            viewModel.onImageCropped(croppedBitmap)
+
+            assertEquals(
+                CaptureAndCropImageEffect.ShowMessage(R.string.crop_image_error_message),
+                awaitItem()
+            )
+        }
+        assertEquals(
+            CaptureAndCropImageScreenState.CropImage(photo = CropPhoto.Loaded(rotatedBitmap)),
+            viewModel.screenState.value
+        )
+
+        every { contentResolver.openOutputStream(croppedImageUri) } returns mockk<OutputStream>(relaxed = true)
+        viewModel.onImageCropped(croppedBitmap)
+        advanceUntilIdle()
+
+        assertEquals(
+            CaptureAndCropImageScreenState.ImageCapturedAndCropped(croppedImageUri),
+            viewModel.screenState.value
+        )
+    }
+
+    @Test
+    fun `when image cropped again while saving then second crop is ignored`() = runTest {
+        captureAndLoadPhoto()
+
+        viewModel.onImageCropped(croppedBitmap)
+        assertEquals(
+            CaptureAndCropImageScreenState.CropImage(
+                photo = CropPhoto.Loaded(rotatedBitmap),
+                isSaving = true
+            ),
+            viewModel.screenState.value
+        )
+        viewModel.onImageCropped(croppedBitmap)
+        advanceUntilIdle()
+
+        verify(exactly = 1) { contentResolver.openOutputStream(croppedImageUri) }
+    }
+
+    @Test
+    fun `when cleared before image is cropped then original is deleted and saved state is cleared`() = runTest {
+        ViewModelStore().apply { put("key", viewModel) }.clear()
+        advanceUntilIdle()
+
+        assertEquals(listOf(imageUri), fakeFileSource.deletedUris)
         assertNull(savedStateHandle.get<Uri>("imageUri"))
     }
 
     @Test
-    fun `when cleared after image is captured and cropped then file is not deleted and saved state is preserved`() {
-        viewModel.onImageCaptured()
-        viewModel.onImageCropped()
-        val croppedUri =
-            (viewModel.screenState.value as CaptureAndCropImageScreenState.ImageCapturedAndCropped).imageUri
-        val viewModelStore = ViewModelStore()
-        viewModelStore.put("key", viewModel)
+    fun `when cleared after image is cropped then only the original is deleted`() = runTest {
+        captureAndLoadPhoto()
+        viewModel.onImageCropped(croppedBitmap)
+        advanceUntilIdle()
 
-        viewModelStore.clear()
+        ViewModelStore().apply { put("key", viewModel) }.clear()
+        advanceUntilIdle()
 
-        assertTrue(fakeFileSource.deletedUris.isEmpty())
-        assertEquals(croppedUri, savedStateHandle.get<Uri>("imageUri"))
+        assertEquals(listOf(imageUri), fakeFileSource.deletedUris)
     }
 }

@@ -20,7 +20,7 @@ fun ProseTopAppBar(
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
-    scrollBehavior: TopAppBarScrollBehavior? = null,
+    scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     val containerColor = MaterialTheme.colorScheme.background
     val colors = TopAppBarDefaults.topAppBarColors(

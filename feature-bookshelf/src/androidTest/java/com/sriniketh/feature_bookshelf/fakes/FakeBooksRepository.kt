@@ -30,35 +30,22 @@ class FakeBooksRepository : BooksRepository {
 
     val savedBooksFlow = MutableStateFlow<Result<List<Book>>>(Result.success(listOf(fakeBook)))
 
-    override suspend fun searchForBooks(searchQuery: String): Result<BookSearch> {
-        return Result.success(BookSearch(items = listOf(fakeBook)))
+    override suspend fun searchForBooks(searchQuery: String): Result<BookSearch> =
+        Result.success(BookSearch(items = listOf(fakeBook)))
+
+    override suspend fun fetchBookInfo(volumeId: String): Result<Book> = Result.success(fakeBook)
+
+    override suspend fun insertBookIntoDb(book: Book): Result<Unit> = Result.success(Unit)
+
+    override suspend fun doesBookExistInDb(bookId: String): Boolean = false
+
+    override fun getAllSavedBooksFromDb(): Flow<Result<List<Book>>> = if (shouldGetAllSavedBooksFromDbThrowException) {
+        flowOf(Result.failure(RuntimeException("Get all books failed")))
+    } else {
+        savedBooksFlow
     }
 
-    override suspend fun fetchBookInfo(volumeId: String): Result<Book> {
-        return Result.success(fakeBook)
-    }
+    override suspend fun getBookByIdFromDb(bookId: String): Result<Book> = Result.success(fakeBook)
 
-    override suspend fun insertBookIntoDb(book: Book): Result<Unit> {
-        return Result.success(Unit)
-    }
-
-    override suspend fun doesBookExistInDb(bookId: String): Boolean {
-        return false
-    }
-
-    override fun getAllSavedBooksFromDb(): Flow<Result<List<Book>>> {
-        return if (shouldGetAllSavedBooksFromDbThrowException) {
-            flowOf(Result.failure(RuntimeException("Get all books failed")))
-        } else {
-            savedBooksFlow
-        }
-    }
-
-    override suspend fun getBookByIdFromDb(bookId: String): Result<Book> {
-        return Result.success(fakeBook)
-    }
-
-    override suspend fun deleteBookFromDb(book: Book): Result<Unit> {
-        return Result.success(Unit)
-    }
+    override suspend fun deleteBookFromDb(book: Book): Result<Unit> = Result.success(Unit)
 }

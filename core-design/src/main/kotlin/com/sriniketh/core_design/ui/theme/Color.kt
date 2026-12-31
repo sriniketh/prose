@@ -63,7 +63,6 @@ val md_theme_dark_surfaceTint = Color(0xFFFFB2BA)
 val md_theme_dark_outlineVariant = Color(0xFF524344)
 val md_theme_dark_scrim = Color(0xFF000000)
 
-
 val seed = Color(0xFF660020)
 val CustomColor1 = Color(0xFFCA7390)
 val CustomColor2 = Color(0xFFEFCCA5)

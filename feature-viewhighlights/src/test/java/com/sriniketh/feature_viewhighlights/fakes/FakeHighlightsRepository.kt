@@ -2,10 +2,10 @@ package com.sriniketh.feature_viewhighlights.fakes
 
 import com.sriniketh.core_data.HighlightsRepository
 import com.sriniketh.core_models.book.Highlight
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 class FakeHighlightsRepository : HighlightsRepository {
 
@@ -28,13 +28,9 @@ class FakeHighlightsRepository : HighlightsRepository {
 
     var highlightsToReturn: List<Highlight> = listOf(fakeHighlight)
 
-    override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> {
-        return Result.success(Unit)
-    }
+    override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> = Result.success(Unit)
 
-    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> {
-        return Result.success(fakeHighlight)
-    }
+    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> = Result.success(fakeHighlight)
 
     override fun getAllHighlightsForBookFromDb(bookId: String): Flow<Result<List<Highlight>>> = flow {
         bookIdPassed = bookId
