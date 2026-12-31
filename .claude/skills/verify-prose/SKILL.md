@@ -67,7 +67,7 @@ Evidence goes to `$PROSE_VERIFY_OUT/evidence` (default `/tmp/prose-verify/eviden
 
 A proof contains:
 - The action and the resulting state: a screenshot before and after, or a `ui.sh dump` before and after, not only the final screen.
-- A side-effect check next to what is visible: the Room row via `db.sh`, or the exported file via `run-as ... cat cache/<title>_export.json`.
+- A side-effect check next to what is visible: the Room row via `db.sh`, or the exported file via `run-as ... cat cache/<title>_<bookId>_export.json`.
 - The real user path. Do not call internal setters or write rows for a flow the UI can perform. The one sanctioned shortcut is injecting a highlight row (see `features/view-highlights.md`), because highlight creation needs camera OCR, which cannot run on this Mac's emulators.
 
 Name artifacts `<feature-id>-<step>` so a reader can tell which sub-feature each one proves, and report any sub-feature you could not reach with the command you attempted and the unmet precondition. Do not report it as verified through another entry point.

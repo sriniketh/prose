@@ -218,7 +218,7 @@ ViewHighlights "share" → ViewHighlightsViewModel.processAction(OnExportHighlig
        highlights = HighlightsRepository.getAllHighlightsForBookFromDb(bookId).first().getOrThrow()
        → build HighlightsExport (book info + highlights)
        → Json { prettyPrint; explicitNulls = false }.encodeToString(...)
-       → FileSource.writeToFile("<title>_export.json", json)   (cacheDir + FileProvider URI)
+       → FileSource.writeToFile("<title>_<bookId>_export.json", json)   (cacheDir + FileProvider URI)
   → Effect.ShareHighlights(uri)
   → screen launches Intent.ACTION_SEND chooser
        (type application/json, EXTRA_STREAM = uri, FLAG_GRANT_READ_URI_PERMISSION)
@@ -232,6 +232,10 @@ Details:
   [`HighlightsExport.kt`](../core-data/api/src/main/java/com/sriniketh/core_data/models/HighlightsExport.kt)
   (kept separate from domain models so the on-disk format is independent of internal types).
   `explicitNulls = false` omits null fields from the JSON.
+- `<title>` is lowercased, each run of characters other than letters, digits, `_` and `-` becomes
+  one `_`, it is cut to 60 characters, and `_` is trimmed from both ends. The book id keeps names
+  unique across books.
+  `FileSourceImpl` throws `SecurityException` for any path that resolves outside `cacheDir`.
 - The file lands in the app cache dir and is shared through the `${applicationId}.fileProvider`
   declared in [`AndroidManifest.xml`](../app/src/main/AndroidManifest.xml); the share intent grants
   temporary read permission to the receiving app.

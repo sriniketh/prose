@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,4 +71,32 @@ class FileSourceImplTest {
         assertFalse(result)
         assertFalse(File(context.cacheDir, fileName).exists())
     }
+
+    @Test
+    fun whenCreateNewFileIsCalledWithAPathOutsideCacheDirThenItThrows() {
+        pathsOutsideCacheDir().forEach { path ->
+            assertThrows(SecurityException::class.java) { fileSource.createNewFile(path) }
+        }
+    }
+
+    @Test
+    fun whenWriteToFileIsCalledWithAPathOutsideCacheDirThenItThrowsAndWritesNothing() {
+        val siblingDir = File(context.cacheDir.parentFile, "${context.cacheDir.name}_backup")
+        siblingDir.mkdirs()
+        try {
+            pathsOutsideCacheDir().forEach { path ->
+                assertThrows(SecurityException::class.java) {
+                    runBlocking { fileSource.writeToFile(path, "content") }
+                }
+                assertFalse(File(context.cacheDir, path).exists())
+            }
+        } finally {
+            siblingDir.deleteRecursively()
+        }
+    }
+
+    private fun pathsOutsideCacheDir() = listOf(
+        "../escape.json",
+        "../${context.cacheDir.name}_backup/evil.json"
+    )
 }
