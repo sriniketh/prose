@@ -25,12 +25,14 @@ class FakeBooksApi : BooksApi {
     }
 
     private fun volume1() = Volume(
-        id = "someId1", volumeInfo = VolumeInfo(
+        id = "someId1",
+        volumeInfo = VolumeInfo(
             title = "title 1",
             subtitle = "subtitle 1",
             description = "description 1",
             authors = listOf(
-                "author 1", "author 2"
+                "author 1",
+                "author 2"
             ),
             imageLinks = ImageLinks(
                 thumbnail = "thumbnail 1",
@@ -48,12 +50,14 @@ class FakeBooksApi : BooksApi {
     )
 
     private fun volume2() = Volume(
-        id = "someId2", volumeInfo = VolumeInfo(
+        id = "someId2",
+        volumeInfo = VolumeInfo(
             title = "title 2",
             subtitle = "subtitle 2",
             description = "description 2",
             authors = listOf(
-                "author 1", "author 2"
+                "author 1",
+                "author 2"
             ),
             imageLinks = ImageLinks(
                 thumbnail = "thumbnail 2",

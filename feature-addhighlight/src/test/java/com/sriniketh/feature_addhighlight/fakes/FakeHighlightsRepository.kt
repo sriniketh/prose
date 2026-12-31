@@ -30,13 +30,12 @@ class FakeHighlightsRepository : HighlightsRepository {
         }
     }
 
-    override suspend fun deleteHighlightFromDb(highlightId: String): Result<Unit> {
-        return if (shouldDeleteHighlightFromDbThrowException) {
+    override suspend fun deleteHighlightFromDb(highlightId: String): Result<Unit> =
+        if (shouldDeleteHighlightFromDbThrowException) {
             Result.failure(RuntimeException("Delete highlight failed"))
         } else {
             Result.success(Unit)
         }
-    }
 
     override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> {
         insertedHighlight = highlight

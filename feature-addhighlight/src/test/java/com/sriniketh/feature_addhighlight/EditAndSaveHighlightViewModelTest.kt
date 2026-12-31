@@ -141,32 +141,30 @@ class EditAndSaveHighlightViewModelTest {
     }
 
     @Test
-    fun `when process image for highlight text succeeds then newlines are replaced with spaces`() =
-        runTest {
-            val fakeUri = mockk<Uri>()
-            fakeTextAnalyzer.textToReturn = "Line one\nLine two\nLine three"
+    fun `when process image for highlight text succeeds then newlines are replaced with spaces`() = runTest {
+        val fakeUri = mockk<Uri>()
+        fakeTextAnalyzer.textToReturn = "Line one\nLine two\nLine three"
 
-            viewModel.uiState.test {
-                awaitItem()
-
-                viewModel.processImageForHighlightText(fakeUri)
-                skipItems(1)
-
-                val resultState = awaitItem()
-                assertEquals("Line one Line two Line three", resultState.highlightText)
-            }
-        }
-
-    @Test
-    fun `when process image for highlight text is called then correct uri is analyzed`() =
-        runTest {
-            val fakeUri = mockk<Uri>()
+        viewModel.uiState.test {
+            awaitItem()
 
             viewModel.processImageForHighlightText(fakeUri)
-            advanceUntilIdle()
+            skipItems(1)
 
-            assertEquals(fakeUri, fakeTextAnalyzer.analyzedUri)
+            val resultState = awaitItem()
+            assertEquals("Line one Line two Line three", resultState.highlightText)
         }
+    }
+
+    @Test
+    fun `when process image for highlight text is called then correct uri is analyzed`() = runTest {
+        val fakeUri = mockk<Uri>()
+
+        viewModel.processImageForHighlightText(fakeUri)
+        advanceUntilIdle()
+
+        assertEquals(fakeUri, fakeTextAnalyzer.analyzedUri)
+    }
 
     @Test
     fun `when save highlight is called then loading is set to true`() = runTest {
@@ -298,31 +296,29 @@ class EditAndSaveHighlightViewModelTest {
     }
 
     @Test
-    fun `when update highlight succeeds then highlight is inserted with provided highlight id`() =
-        runTest {
-            viewModel.updateHighlight("book-id", "updated highlight text", "highlight-id")
-            advanceUntilIdle()
+    fun `when update highlight succeeds then highlight is inserted with provided highlight id`() = runTest {
+        viewModel.updateHighlight("book-id", "updated highlight text", "highlight-id")
+        advanceUntilIdle()
 
-            val insertedHighlight = fakeHighlightsRepository.insertedHighlight
-            assertEquals("highlight-id", insertedHighlight?.id)
-            assertEquals("book-id", insertedHighlight?.bookId)
-            assertEquals("updated highlight text", insertedHighlight?.text)
-        }
+        val insertedHighlight = fakeHighlightsRepository.insertedHighlight
+        assertEquals("highlight-id", insertedHighlight?.id)
+        assertEquals("book-id", insertedHighlight?.bookId)
+        assertEquals("updated highlight text", insertedHighlight?.text)
+    }
 
     @Test
-    fun `when highlight was loaded then updating it preserves the original saved on timestamp`() =
-        runTest {
-            viewModel.loadHighlightText("highlight-id")
-            advanceUntilIdle()
+    fun `when highlight was loaded then updating it preserves the original saved on timestamp`() = runTest {
+        viewModel.loadHighlightText("highlight-id")
+        advanceUntilIdle()
 
-            viewModel.updateHighlight("book-id", "edited highlight text", "highlight-id")
-            advanceUntilIdle()
+        viewModel.updateHighlight("book-id", "edited highlight text", "highlight-id")
+        advanceUntilIdle()
 
-            assertEquals(
-                "2023-01-01",
-                fakeHighlightsRepository.insertedHighlight?.savedOnTimestamp
-            )
-        }
+        assertEquals(
+            "2023-01-01",
+            fakeHighlightsRepository.insertedHighlight?.savedOnTimestamp
+        )
+    }
 
     @Test
     fun `when update highlight fails then error is shown`() = runTest {

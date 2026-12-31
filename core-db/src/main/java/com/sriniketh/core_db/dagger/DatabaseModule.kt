@@ -18,21 +18,14 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun providesBookDatabase(
-        @ApplicationContext context: Context
-    ): BookDatabase {
-        return Room.databaseBuilder(context, BookDatabase::class.java, "book-db")
+    fun providesBookDatabase(@ApplicationContext context: Context): BookDatabase =
+        Room.databaseBuilder(context, BookDatabase::class.java, "book-db")
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
-    }
 
     @Provides
-    fun providesBookDao(
-        database: BookDatabase
-    ): BookDao = database.bookDao()
+    fun providesBookDao(database: BookDatabase): BookDao = database.bookDao()
 
     @Provides
-    fun providesHighlightDao(
-        database: BookDatabase
-    ): HighlightDao = database.highlightDao()
+    fun providesHighlightDao(database: BookDatabase): HighlightDao = database.highlightDao()
 }
