@@ -322,7 +322,7 @@ as an exact-match on `Generated` in JaCoCo 0.8.2 and was loosened to a contains-
 `jacocoVersion` this repo pins (0.8.12) and the newer version AGP bundles for the instrumented-test
 report path (0.8.14, visible in the HTML report footer) both carry the loosened rule.
 
-[`GeneratedPreview`](../core-design/src/main/kotlin/com/sriniketh/core_design/ui/PreviewAnnotations.kt)
+[`GeneratedPreview`](../core-design/src/main/kotlin/com/sriniketh/core_design/ui/GeneratedPreview.kt)
 is a marker annotation (`@Retention(AnnotationRetention.BINARY)`, `@Target(FUNCTION)`) declared in
 `core-design` that leans on this filter. It is applied directly on every `@Preview`/`@PreviewLightDark`
 function repo-wide, alongside the existing preview annotation:
@@ -344,17 +344,17 @@ from the report entirely (it had exactly one method, and it was the annotated pr
 mixed file like `ProseTopAppBar.kt`, `ProseTopAppBarKt` kept its production `ProseTopAppBar` method
 at full coverage and only lost the `ProseTopAppBarPreview` method.
 
-**Known residual gap:** the Compose compiler hoists a composable's non-capturing trailing lambdas
-(e.g. `AppTheme { Surface { Column { Text(…) } } }`) into a synthetic `ComposableSingletons$FooKt`
-class, shared by every composable in that file. That class's methods are never themselves annotated
-with `@GeneratedPreview` — only the enclosing source function is — so a preview that builds UI
-inline (rather than delegating to an already-tested production composable with sample data) still
-leaves that inline content counted as missed in `ComposableSingletons$FooKt`. `Typography.kt`'s
-preview *is* the UI, so this
-doesn't apply there; `ProseTopAppBarPreview`'s one `title = { Text(…) }` lambda is a small instance
-of it. The other five preview functions across the repo delegate to a production composable with
-plain data + no-op callbacks and contribute no new singleton-lambda content, so they have no residual
-at all. Excluding `ComposableSingletons$FooKt` wholesale via `classDirectories.exclude()` was
+**Known residual gap:** the Compose compiler hoists a composable's non-capturing lambdas into a
+synthetic `ComposableSingletons$FooKt` class, shared by every composable in that file. That class's
+methods are never themselves annotated with `@GeneratedPreview` — only the enclosing source function
+is — so they still count as missed. All nine annotated previews are affected, because each one wraps
+its content in an `AppTheme { … }` lambda that gets hoisted. `Typography.kt`'s preview builds all of
+its UI inline, so although `TypographyKt` disappears from the report, its
+`ComposableSingletons$TypographyKt` entry stays. `ProseTopAppBarPreview` leaves its `AppTheme` body
+and its `title = { Text(…) }` lambda. The other seven delegate to a production composable, and leave
+the sample-data construction, that call, and the no-op callbacks.
+
+Excluding `ComposableSingletons$FooKt` wholesale via `classDirectories.exclude()` was
 considered and rejected for the same reason as above: that class also holds real, tested production
 lambdas (default parameter values, etc.) in every one of these files.
 
