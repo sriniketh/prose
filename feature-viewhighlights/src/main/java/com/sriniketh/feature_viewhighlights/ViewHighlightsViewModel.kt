@@ -67,7 +67,7 @@ class ViewHighlightsViewModel @Inject constructor(
                 _highlightsUIStateFlow.update { state ->
                     state.copy(isLoading = false)
                 }
-                _effects.trySend(ViewHighlightsEffect.ShowMessage(R.string.permission_denied_error_message))
+                _effects.trySend(ViewHighlightsEffect.ShowCameraPermissionDenied)
             }
 
             is ViewHighlightsAction.OnExportHighlights -> {
@@ -142,5 +142,6 @@ internal sealed interface ViewHighlightsAction {
 
 internal sealed interface ViewHighlightsEffect {
     data class ShowMessage(@StringRes val messageRes: Int) : ViewHighlightsEffect
+    data object ShowCameraPermissionDenied : ViewHighlightsEffect
     data class ShareHighlights(val uri: Uri) : ViewHighlightsEffect
 }

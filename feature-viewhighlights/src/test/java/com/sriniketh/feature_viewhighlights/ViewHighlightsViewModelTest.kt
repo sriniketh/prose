@@ -191,10 +191,7 @@ class ViewHighlightsViewModelTest {
         viewModel.effects.test {
             viewModel.processAction(ViewHighlightsAction.OnCameraPermissionDenied)
 
-            assertEquals(
-                ViewHighlightsEffect.ShowMessage(R.string.permission_denied_error_message),
-                awaitItem()
-            )
+            assertEquals(ViewHighlightsEffect.ShowCameraPermissionDenied, awaitItem())
         }
 
         assertFalse(viewModel.highlightsUIStateFlow.value.isLoading)
