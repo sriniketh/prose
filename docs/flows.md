@@ -43,8 +43,10 @@ Details:
 - A second `init` collector watches `savedStateHandle[BOOKSHELF_SHOW_ADDED_MESSAGE]`; when the
   add-book flow sets it `true`, a `ShowMessage` effect fires a confirmation snackbar and the flag is
   reset.
-- DB errors map to `Result.failure` (caught in the repository's `.catch`) → `getallbooks` error
-  snackbar.
+- DB errors map to `Result.failure` (caught in the repository's `.catch`) and set
+  `BookshelfUIState.errorMessage`. The screen shows that message with a **Retry** button in place of
+  the list or the empty-shelf text; there is no error snackbar. Retry calls `retryLoadBooks()`, which
+  cancels the previous collector, clears the error, and collects the DB `Flow` again.
 - Tapping a book navigates to `ViewHighlights(bookId)`; the FAB navigates to `Search`.
 
 ---
@@ -66,11 +68,18 @@ SearchBookScreen (text field) → SearchBookViewModel.searchForBook(query)
 ```
 
 Details ([`SearchBookViewModel`](../feature-searchbooks/src/main/java/com/sriniketh/feature_searchbooks/SearchBookViewModel.kt)):
-- Query and reset are modeled as a `SearchAction` sealed type and `merge`d into one pipeline.
+- Query, retry, and reset are modeled as a `SearchAction` sealed type and `merge`d into one pipeline.
 - `flatMapLatest` is the key to correctness: when a newer query arrives, the in-flight request for the
   older query is cancelled, so a slow earlier response can never overwrite newer results (the
   search-as-you-type race condition this design fixes).
 - `resetSearch()` emits `SearchAction.Clear`, restoring the empty state.
+- A failed search replaces the whole state with `BookSearchUiState(errorMessage = …)`, so results from
+  an earlier query are cleared. The screen shows the message with a **Retry** button inside the
+  expanded search bar; there is no error snackbar.
+- `retrySearch()` resends the last searched query through its own channel, which bypasses
+  `debounce` and `distinctUntilChanged` so an identical query can run again.
+- Pressing Search on the keyboard hides the keyboard and keeps the search bar expanded, so results or
+  the error stay visible.
 - Tapping a result navigates to `BookInfo(bookId)`.
 
 ---
@@ -211,7 +220,7 @@ ViewHighlights "share" → ViewHighlightsViewModel.processAction(OnExportHighlig
        highlights = HighlightsRepository.getAllHighlightsForBookFromDb(bookId).first().getOrThrow()
        → build HighlightsExport (book info + highlights)
        → Json { prettyPrint; explicitNulls = false }.encodeToString(...)
-       → FileSource.writeToFile("<title>_export.json", json)   (cacheDir + FileProvider URI)
+       → FileSource.writeToFile("<title>_<bookId>_export.json", json)   (cacheDir + FileProvider URI)
   → Effect.ShareHighlights(uri)
   → screen launches Intent.ACTION_SEND chooser
        (type application/json, EXTRA_STREAM = uri, FLAG_GRANT_READ_URI_PERMISSION)
@@ -228,6 +237,10 @@ Details:
   human-readable string produced by `FormatHighlightTimestampUseCase` from the domain
   `Highlight.savedOnEpochMillis`; the export DTO intentionally stays display-formatted even though
   storage moved to epoch millis.
+- `<title>` is lowercased, each run of characters other than letters, digits, `_` and `-` becomes
+  one `_`, it is cut to 60 characters, and `_` is trimmed from both ends. The book id keeps names
+  unique across books.
+  `FileSourceImpl` throws `SecurityException` for any path that resolves outside `cacheDir`.
 - The file lands in the app cache dir and is shared through the `${applicationId}.fileProvider`
   declared in [`AndroidManifest.xml`](../app/src/main/AndroidManifest.xml); the share intent grants
   temporary read permission to the receiving app.

@@ -59,7 +59,7 @@ class ExportHighlightsUseCaseTest {
         assertTrue(writtenContent.contains("\"publisher\""))
         assertTrue(writtenContent.contains("\"highlights\""))
         assertTrue(writtenContent.contains("Test highlight text"))
-        assertEquals("test_title_export.json", fakeFileSource.lastWrittenFileName)
+        assertEquals("test_title_test-id_export.json", fakeFileSource.lastWrittenFileName)
     }
 
     @Test
@@ -135,5 +135,60 @@ class ExportHighlightsUseCaseTest {
         assertFalse(writtenContent.contains("null"))
         assertFalse(writtenContent.contains("\"publisher\""))
         assertFalse(writtenContent.contains("\"subtitle\""))
+    }
+
+    @Test
+    fun `when book title contains path traversal sequence then filename is sanitized`() = runTest {
+        assertEquals("book_escape_test-id_export.json", exportedFileNameFor(title = "Book../Escape"))
+    }
+
+    @Test
+    fun `when book title contains forward slash then filename is sanitized`() = runTest {
+        assertEquals("tcp_ip_illustrated_test-id_export.json", exportedFileNameFor(title = "TCP/IP Illustrated"))
+    }
+
+    @Test
+    fun `when book title contains special characters then filename keeps only safe characters`() = runTest {
+        assertEquals("book_test-id_export.json", exportedFileNameFor(title = "Book@#$%^&*()={}/\\:;'\"<>?|"))
+    }
+
+    @Test
+    fun `when book title is in a non-latin script then filename keeps its letters`() = runTest {
+        assertEquals("война_и_мир_test-id_export.json", exportedFileNameFor(title = "Война и мир"))
+        assertEquals("हिन्दी_test-id_export.json", exportedFileNameFor(title = "हिन्दी"))
+    }
+
+    @Test
+    fun `when different books have titles that sanitize the same then filenames are different`() = runTest {
+        val firstFileName = exportedFileNameFor(title = "Book!!!", id = "first-id")
+        val secondFileName = exportedFileNameFor(title = "Book@@@", id = "second-id")
+
+        assertEquals("book_first-id_export.json", firstFileName)
+        assertEquals("book_second-id_export.json", secondFileName)
+    }
+
+    @Test
+    fun `when book title is very long then filename is truncated but keeps the book id`() = runTest {
+        assertEquals("${"a".repeat(60)}_test-id_export.json", exportedFileNameFor(title = "a".repeat(300)))
+    }
+
+    private suspend fun exportedFileNameFor(title: String, id: String = "test-id"): String? {
+        fakeBooksRepository.fakeBookToReturn = Book(
+            id = id,
+            info = BookInfo(
+                title = title,
+                subtitle = null,
+                authors = listOf("Test Author"),
+                thumbnailLink = null,
+                publisher = null,
+                publishedDate = null,
+                description = null,
+                pageCount = null,
+                averageRating = null,
+                ratingsCount = null
+            )
+        )
+        assertTrue(useCase(id).isSuccess)
+        return fakeFileSource.lastWrittenFileName
     }
 }

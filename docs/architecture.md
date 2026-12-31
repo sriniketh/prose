@@ -105,8 +105,8 @@ hosts the single Activity, the navigation graph, and app-level bindings.
 
 ## The UDF contract
 
-Every ViewModel in the codebase follows the same pattern (`CaptureAndCropImageViewModel` is
-state-only, with no effect `Channel`). Use it as the template when adding a screen.
+Every ViewModel in the codebase follows the same pattern (`SearchBookViewModel` is state-only, with
+no effect `Channel`). Use it as the template when adding a screen.
 
 **State** — an immutable data class exposed as a read-only `StateFlow`:
 
@@ -141,8 +141,11 @@ inside `repeatOnLifecycle(STARTED)`.
 **Error handling** — repositories and use cases return Kotlin `Result<T>`. Failures are logged with
 Timber using the `T.logTag()` extension
 ([`LogExtensions.kt`](../core-platform/src/main/java/com/sriniketh/core_platform/LogExtensions.kt))
-and surfaced to the user as a `ShowMessage` effect. ViewModels branch on `result.isSuccess` /
+and surfaced to the user in one of two ways. ViewModels branch on `result.isSuccess` /
 `result.isFailure`.
+- **Persistent error state** — the bookshelf load and book search set a `@StringRes errorMessage` in
+  their UI state, and the screen shows it with a Retry button until the next attempt.
+- **`ShowMessage` effect** — every other failure shows a one-shot snackbar.
 
 ---
 
