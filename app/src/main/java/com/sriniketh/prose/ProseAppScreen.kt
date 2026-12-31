@@ -67,7 +67,9 @@ internal fun ProseAppScreen(modifier: Modifier = Modifier, navController: NavHos
                     CaptureAndCropImageScreen(
                         modifier = modifier,
                         onImageCaptured = { imageUri ->
-                            navController.navigate(SaveHighlightFromUri(bookId, imageUri.toString()))
+                            navController.navigate(SaveHighlightFromUri(bookId, imageUri.toString())) {
+                                popUpTo<CaptureAndCropImage> { inclusive = true }
+                            }
                         },
                         goBack = {
                             navController.popBackStack(CaptureAndCropImage(bookId), inclusive = true)
