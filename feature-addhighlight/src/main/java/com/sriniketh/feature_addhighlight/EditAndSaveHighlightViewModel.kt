@@ -11,6 +11,10 @@ import com.sriniketh.core_platform.DateTimeSource
 import com.sriniketh.core_platform.FileSource
 import com.sriniketh.core_platform.logTag
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,10 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.util.UUID
-import javax.inject.Inject
-import kotlin.coroutines.cancellation.CancellationException
 
 @HiltViewModel
 class EditAndSaveHighlightViewModel @Inject constructor(
@@ -61,9 +63,13 @@ class EditAndSaveHighlightViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(isLoading = false)
                 }
-                _effects.trySend(EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message))
+                _effects.trySend(
+                    EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message)
+                )
             } finally {
-                fileSource.deleteFile(uri)
+                withContext(NonCancellable) {
+                    fileSource.deleteFile(uri)
+                }
             }
         }
     }
@@ -87,7 +93,9 @@ class EditAndSaveHighlightViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(isLoading = false)
                 }
-                _effects.trySend(EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message))
+                _effects.trySend(
+                    EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message)
+                )
             }
         }
     }

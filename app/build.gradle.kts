@@ -2,6 +2,7 @@ plugins {
     id("prose.android.application")
     id("prose.android.compose")
     id("prose.android.hilt")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -17,6 +18,7 @@ android {
 dependencies {
     implementation(project(":core-design"))
     implementation(project(":core-platform"))
+    implementation(project(":core-data:impl"))
     implementation(project(":feature-bookshelf"))
     implementation(project(":feature-searchbooks"))
     implementation(project(":feature-viewhighlights"))
@@ -26,4 +28,9 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.timber)
     implementation(libs.navigation.compose)
+    implementation(libs.kotlinx.serialization.json)
+
+    androidTestImplementation(project(":core-db"))
+    androidTestImplementation(libs.navigation.testing)
+    androidTestImplementation(libs.room.runtime)
 }

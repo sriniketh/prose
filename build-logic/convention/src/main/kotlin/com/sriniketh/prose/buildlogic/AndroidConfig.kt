@@ -6,6 +6,7 @@ import org.gradle.api.Project
 internal fun Project.configureAndroidCommon(extension: CommonExtension) {
     with(extension) {
         compileSdk = libs.version("compileSdkVersion").toInt()
+        compileSdkMinor = libs.version("compileSdkMinorVersion").toInt()
 
         defaultConfig.apply {
             minSdk = libs.version("minSdkVersion").toInt()
@@ -22,6 +23,13 @@ internal fun Project.configureAndroidCommon(extension: CommonExtension) {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+
+        lint.apply {
+            abortOnError = true
+            warningsAsErrors = true
+            disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+            file("lint-baseline.xml").takeIf { it.exists() }?.let { baseline = it }
         }
     }
 }

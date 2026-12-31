@@ -8,6 +8,7 @@ import com.sriniketh.core_data.HighlightsRepository
 import com.sriniketh.core_data.usecases.ExportHighlightsUseCase
 import com.sriniketh.core_models.book.Highlight
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class ViewHighlightsViewModel @Inject constructor(
@@ -127,11 +127,7 @@ internal data class ViewHighlightsUIState(
     val highlights: ImmutableList<HighlightUIState> = persistentListOf()
 )
 
-internal data class HighlightUIState(
-    val id: String,
-    val text: String,
-    val savedOn: String
-)
+internal data class HighlightUIState(val id: String, val text: String, val savedOn: String)
 
 internal sealed interface ViewHighlightsAction {
     data object OnBackPressed : ViewHighlightsAction

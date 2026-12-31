@@ -55,8 +55,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.painterResource
@@ -182,7 +182,8 @@ internal fun ViewHighlights(
             } else {
                 onAction(ViewHighlightsAction.OnCameraPermissionDenied)
             }
-        })
+        }
+    )
 
     val onCameraFabClick = {
         when {
@@ -253,7 +254,7 @@ internal fun ViewHighlights(
                         )
                     }
                 },
-                scrollBehavior = scrollBehavior,
+                scrollBehavior = scrollBehavior
             )
         },
         floatingActionButton = {
@@ -361,7 +362,8 @@ internal fun ViewHighlights(
                             DropdownMenu(
                                 modifier = Modifier.clickable { expandDropDownMenu = true },
                                 expanded = expandDropDownMenu,
-                                onDismissRequest = { expandDropDownMenu = false }) {
+                                onDismissRequest = { expandDropDownMenu = false }
+                            ) {
                                 DropdownMenuItem(
                                     modifier = Modifier.testTag("HighlightMenuItemCopy"),
                                     text = {
@@ -506,10 +508,7 @@ private fun CameraPermissionSettingsDialog(
 }
 
 @Composable
-private fun DeleteHighlightAlertDialog(
-    onConfirm: () -> Unit,
-    hideDeleteDialog: () -> Unit
-) {
+private fun DeleteHighlightAlertDialog(onConfirm: () -> Unit, hideDeleteDialog: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     AlertDialog(
         title = {
@@ -553,5 +552,6 @@ private fun DeleteHighlightAlertDialog(
                 )
             }
         },
-        onDismissRequest = { hideDeleteDialog() })
+        onDismissRequest = { hideDeleteDialog() }
+    )
 }

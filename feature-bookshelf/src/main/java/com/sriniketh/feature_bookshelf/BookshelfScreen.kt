@@ -101,6 +101,7 @@ internal fun Bookshelf(
     val scrollBehavior = run { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }.let { remember { it } }
     Scaffold(
         modifier = modifier
+            .testTag("BookshelfScreen")
             .nestedScroll(scrollBehavior.nestedScrollConnection)
             .fillMaxSize(),
         topBar = {
@@ -119,7 +120,9 @@ internal fun Bookshelf(
                 onClick = goToSearch,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.sharedBoundsTransition(key = AnimationConstants.BOOKSHELF_TO_SEARCH_BOUNDS_TRANSITION_KEY)
+                modifier = Modifier.sharedBoundsTransition(
+                    key = AnimationConstants.BOOKSHELF_TO_SEARCH_BOUNDS_TRANSITION_KEY
+                )
             ) {
                 Icon(
                     painter = painterResource(com.sriniketh.core_design.R.drawable.ic_search),
@@ -206,7 +209,6 @@ internal fun Bookshelf(
                 }
             }
         }
-
     }
 }
 
@@ -222,38 +224,48 @@ internal fun BookshelfScreenSuccessPreview() {
                         title = "Some title 1",
                         authors = persistentListOf("Author 1", "Author 2", "Author 3"),
                         thumbnailLink = "https://picsum.photos/200/300"
-                    ), BookUIState(
+                    ),
+                    BookUIState(
                         id = "someId2",
                         title = "Some title 2",
                         authors = persistentListOf("Author 1"),
                         thumbnailLink = "https://picsum.photos/200/300"
-                    ), BookUIState(
+                    ),
+                    BookUIState(
                         id = "someId3",
                         title = "Some title 3",
                         authors = persistentListOf("Author 1", "Author 2"),
                         thumbnailLink = "https://picsum.photos/200/300"
-                    ), BookUIState(
+                    ),
+                    BookUIState(
                         id = "someId4",
                         title = "Some title 4",
                         authors = persistentListOf("Author 1", "Author 2"),
                         thumbnailLink = "https://picsum.photos/200/300"
-                    ), BookUIState(
+                    ),
+                    BookUIState(
                         id = "someId5",
                         title = "Some title 5",
                         authors = persistentListOf("Author 1", "Author 2"),
                         thumbnailLink = "https://picsum.photos/200/300"
-                    ), BookUIState(
+                    ),
+                    BookUIState(
                         id = "someId6",
                         title = "Some title 6",
                         authors = persistentListOf("Author 1", "Author 2"),
                         thumbnailLink = "https://picsum.photos/200/300"
-                    ), BookUIState(
+                    ),
+                    BookUIState(
                         id = "someId7",
                         title = "Some title 7",
                         authors = persistentListOf("Author 1", "Author 2"),
                         thumbnailLink = "https://picsum.photos/200/300"
-                    ))),
-            goToSearch = {}, goToHighlight = {})
+                    )
+                )
+            ),
+            goToSearch = {},
+            goToHighlight = {}
+        )
     }
 }
 
@@ -263,7 +275,9 @@ internal fun BookshelfScreenLoadingPreview() {
     AppTheme {
         Bookshelf(
             uiState = BookshelfUIState(isLoading = true),
-            goToSearch = {}, goToHighlight = {})
+            goToSearch = {},
+            goToHighlight = {}
+        )
     }
 }
 
@@ -273,7 +287,8 @@ internal fun BookshelfScreenSuccessNoBooksPreview() {
     AppTheme {
         Bookshelf(
             uiState = BookshelfUIState(books = persistentListOf()),
-            goToSearch = {}, goToHighlight = {})
+            goToSearch = {},
+            goToHighlight = {}
+        )
     }
 }
-

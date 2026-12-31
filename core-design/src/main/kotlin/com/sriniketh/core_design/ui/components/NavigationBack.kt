@@ -9,10 +9,7 @@ import androidx.compose.ui.res.stringResource
 import com.sriniketh.core_design.R
 
 @Composable
-fun NavigationBack(
-    modifier: Modifier = Modifier,
-    action: () -> Unit
-) {
+fun NavigationBack(modifier: Modifier = Modifier, action: () -> Unit) {
     IconButton(
         onClick = action,
         modifier = modifier

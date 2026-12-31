@@ -21,13 +21,9 @@ class FakeHighlightsRepository : HighlightsRepository {
 
     var highlightsToReturn: List<Highlight> = listOf(fakeHighlight)
 
-    override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> {
-        return Result.success(Unit)
-    }
+    override suspend fun insertHighlightIntoDb(highlight: Highlight): Result<Unit> = Result.success(Unit)
 
-    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> {
-        return Result.success(fakeHighlight)
-    }
+    override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> = Result.success(fakeHighlight)
 
     override fun getAllHighlightsForBookFromDb(bookId: String): Flow<Result<List<Highlight>>> = flow {
         bookIdPassed = bookId

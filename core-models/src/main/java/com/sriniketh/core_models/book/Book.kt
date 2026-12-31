@@ -1,9 +1,6 @@
 package com.sriniketh.core_models.book
 
-data class Book(
-    val id: String,
-    val info: BookInfo
-)
+data class Book(val id: String, val info: BookInfo)
 
 data class BookInfo(
     val title: String,

@@ -26,8 +26,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -199,7 +199,7 @@ internal fun EditAndSaveHighlight(
                     )
                 }
             )
-        },
+        }
     ) { contentPadding ->
         if (uiState.isLoading) {
             LinearProgressIndicator(
@@ -245,7 +245,7 @@ internal fun EditAndSaveHighlightPreview() {
     AppTheme {
         EditAndSaveHighlight(
             uiState = EditAndSaveHighlightUiState(
-                highlightText = "This is a highlight text",
+                highlightText = "This is a highlight text"
             ),
             updateHighlightText = {},
             saveHighlight = {},

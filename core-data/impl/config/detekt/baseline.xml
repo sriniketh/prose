@@ -1,0 +1,21 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LongParameterList:BookTransformersTest.kt$BookTransformersTest$( id: String = "test-id", title: String = "Test Title", subtitle: String? = null, authors: List&lt;String&gt; = listOf("Test Author"), thumbnailLink: String? = null, publisher: String? = null, publishedDate: String? = null, description: String? = null, pageCount: Int? = null, averageRating: Double? = null, ratingsCount: Int? = null )</ID>
+    <ID>LongParameterList:VolumesTransformersTest.kt$VolumesTransformersTest$( title: String = "Test Title", subtitle: String? = null, description: String? = null, authors: List&lt;String&gt; = listOf("Test Author"), imageLinks: ImageLinks? = null, publisher: String? = null, publishedDate: String? = null, pageCount: Int? = null, averageRating: Double? = null, ratingsCount: Int? = null )</ID>
+    <ID>TooGenericExceptionCaught:BooksRepositoryImpl.kt$BooksRepositoryImpl$exception: Exception</ID>
+    <ID>TooGenericExceptionCaught:HighlightsRepositoryImpl.kt$HighlightsRepositoryImpl$exception: Exception</ID>
+    <ID>TooGenericExceptionThrown:FakeBookDao.kt$FakeBookDao$throw RuntimeException("some error checking if book exists")</ID>
+    <ID>TooGenericExceptionThrown:FakeBookDao.kt$FakeBookDao$throw RuntimeException("some error deleting book")</ID>
+    <ID>TooGenericExceptionThrown:FakeBookDao.kt$FakeBookDao$throw RuntimeException("some error fetching all books")</ID>
+    <ID>TooGenericExceptionThrown:FakeBookDao.kt$FakeBookDao$throw RuntimeException("some error fetching book by id")</ID>
+    <ID>TooGenericExceptionThrown:FakeBookDao.kt$FakeBookDao$throw RuntimeException("some error inserting book")</ID>
+    <ID>TooGenericExceptionThrown:FakeBooksRemoteDataSource.kt$FakeBooksRemoteDataSource$throw RuntimeException("some error fetching volume")</ID>
+    <ID>TooGenericExceptionThrown:FakeBooksRemoteDataSource.kt$FakeBooksRemoteDataSource$throw RuntimeException("some error fetching volumes")</ID>
+    <ID>TooGenericExceptionThrown:FakeHighlightDao.kt$FakeHighlightDao$throw RuntimeException("some error deleting highlight")</ID>
+    <ID>TooGenericExceptionThrown:FakeHighlightDao.kt$FakeHighlightDao$throw RuntimeException("some error fetching all highlights")</ID>
+    <ID>TooGenericExceptionThrown:FakeHighlightDao.kt$FakeHighlightDao$throw RuntimeException("some error fetching highlight by id")</ID>
+    <ID>TooGenericExceptionThrown:FakeHighlightDao.kt$FakeHighlightDao$throw RuntimeException("some error inserting highlight")</ID>
+  </CurrentIssues>
+</SmellBaseline>
