@@ -1,8 +1,10 @@
 package com.sriniketh.feature_viewhighlights
 
+import android.Manifest
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,8 +36,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -46,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -94,6 +98,13 @@ fun ViewHighlightsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val activity = context as? Activity
+    val openAppSettings = {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+        )
+    }
 
     val shareLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -105,6 +116,19 @@ fun ViewHighlightsScreen(
                 when (effect) {
                     is ViewHighlightsEffect.ShowMessage -> scope.launch {
                         snackbarHostState.showSnackbar(resources.getString(effect.messageRes))
+                    }
+
+                    is ViewHighlightsEffect.ShowCameraPermissionDenied -> scope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = resources.getString(R.string.permission_denied_error_message),
+                            actionLabel = resources.getString(
+                                R.string.camera_permission_settings_positive_button_label
+                            ),
+                            duration = SnackbarDuration.Long
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            openAppSettings()
+                        }
                     }
 
                     is ViewHighlightsEffect.ShareHighlights -> {
@@ -125,16 +149,14 @@ fun ViewHighlightsScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         bookId = bookId,
+        isCameraPermissionGranted = {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        },
         shouldShowCameraPermissionRationale = {
-            activity?.shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA) == true
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
         },
-        onOpenAppSettings = {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.fromParts("package", context.packageName, null)
-                }
-            )
-        },
+        onOpenAppSettings = openAppSettings,
         onAction = { action ->
             when (action) {
                 is ViewHighlightsAction.OnBackPressed -> {
@@ -162,65 +184,11 @@ internal fun ViewHighlights(
     bookId: String,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
-    hasCameraPermissionBeenRequested: Boolean = false,
+    isCameraPermissionGranted: () -> Boolean = { false },
     shouldShowCameraPermissionRationale: () -> Boolean = { false },
     onOpenAppSettings: () -> Unit = {},
     onAction: (ViewHighlightsAction) -> Unit
 ) {
-    var cameraPermissionRequested by rememberSaveable(hasCameraPermissionBeenRequested) {
-        mutableStateOf(hasCameraPermissionBeenRequested)
-    }
-    var showCameraPermissionRationaleDialog by remember { mutableStateOf(false) }
-    var showCameraPermissionSettingsDialog by remember { mutableStateOf(false) }
-
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { granted ->
-            cameraPermissionRequested = true
-            if (granted) {
-                onAction(ViewHighlightsAction.OnCameraPermissionGranted)
-            } else {
-                onAction(ViewHighlightsAction.OnCameraPermissionDenied)
-            }
-        }
-    )
-
-    val onCameraFabClick = {
-        when {
-            !cameraPermissionRequested -> {
-                cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
-            }
-
-            shouldShowCameraPermissionRationale() -> {
-                showCameraPermissionRationaleDialog = true
-            }
-
-            else -> {
-                showCameraPermissionSettingsDialog = true
-            }
-        }
-    }
-
-    if (showCameraPermissionRationaleDialog) {
-        CameraPermissionRationaleDialog(
-            onConfirm = {
-                showCameraPermissionRationaleDialog = false
-                cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
-            },
-            hideDialog = { showCameraPermissionRationaleDialog = false }
-        )
-    }
-
-    if (showCameraPermissionSettingsDialog) {
-        CameraPermissionSettingsDialog(
-            onConfirm = {
-                showCameraPermissionSettingsDialog = false
-                onOpenAppSettings()
-            },
-            hideDialog = { showCameraPermissionSettingsDialog = false }
-        )
-    }
-
     val coroutineScope: CoroutineScope = rememberCoroutineScope()
     val clipboard: Clipboard = LocalClipboard.current
 
@@ -258,16 +226,24 @@ internal fun ViewHighlights(
             )
         },
         floatingActionButton = {
-            if (shouldFabBeVisible) {
-                FloatingActionButton(
-                    onClick = { onCameraFabClick() },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ) {
-                    Icon(
-                        painter = painterResource(com.sriniketh.core_design.R.drawable.ic_add),
-                        contentDescription = stringResource(id = R.string.add_fab_cont_desc)
-                    )
+            CameraPermissionGate(
+                isPermissionGranted = isCameraPermissionGranted,
+                shouldShowRationale = shouldShowCameraPermissionRationale,
+                onOpenAppSettings = onOpenAppSettings,
+                onPermissionGranted = { onAction(ViewHighlightsAction.OnCameraPermissionGranted) },
+                onPermissionDenied = { onAction(ViewHighlightsAction.OnCameraPermissionDenied) }
+            ) { withCameraPermission ->
+                if (shouldFabBeVisible) {
+                    FloatingActionButton(
+                        onClick = withCameraPermission,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Icon(
+                            painter = painterResource(com.sriniketh.core_design.R.drawable.ic_add),
+                            contentDescription = stringResource(id = R.string.add_fab_cont_desc)
+                        )
+                    }
                 }
             }
         },
@@ -413,98 +389,6 @@ internal fun ViewHighlights(
             }
         }
     }
-}
-
-@Composable
-private fun CameraPermissionRationaleDialog(
-    onConfirm: () -> Unit,
-    hideDialog: () -> Unit
-) {
-    AlertDialog(
-        title = {
-            Text(
-                text = stringResource(id = R.string.camera_permission_rationale_title),
-                style = MaterialTheme.typography.headlineMedium
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(id = R.string.camera_permission_rationale_message),
-                style = MaterialTheme.typography.bodyLarge
-            )
-        },
-        confirmButton = {
-            ElevatedButton(
-                modifier = Modifier.testTag("CameraPermissionRationaleConfirmButton"),
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors()
-            ) {
-                Text(
-                    text = stringResource(id = R.string.camera_permission_rationale_positive_button_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                modifier = Modifier.testTag("CameraPermissionRationaleCancelButton"),
-                onClick = { hideDialog() }
-            ) {
-                Text(
-                    text = stringResource(id = R.string.camera_permission_rationale_negative_button_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        },
-        onDismissRequest = { hideDialog() })
-}
-
-@Composable
-private fun CameraPermissionSettingsDialog(
-    onConfirm: () -> Unit,
-    hideDialog: () -> Unit
-) {
-    AlertDialog(
-        title = {
-            Text(
-                text = stringResource(id = R.string.camera_permission_settings_title),
-                style = MaterialTheme.typography.headlineMedium
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(id = R.string.camera_permission_settings_message),
-                style = MaterialTheme.typography.bodyLarge
-            )
-        },
-        confirmButton = {
-            ElevatedButton(
-                modifier = Modifier.testTag("CameraPermissionSettingsConfirmButton"),
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors()
-            ) {
-                Text(
-                    text = stringResource(id = R.string.camera_permission_settings_positive_button_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                modifier = Modifier.testTag("CameraPermissionSettingsCancelButton"),
-                onClick = { hideDialog() }
-            ) {
-                Text(
-                    text = stringResource(id = R.string.camera_permission_settings_negative_button_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        },
-        onDismissRequest = { hideDialog() })
 }
 
 @Composable

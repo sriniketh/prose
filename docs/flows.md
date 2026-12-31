@@ -112,14 +112,22 @@ Actions are dispatched through `processAction(ViewHighlightsAction)`
 ([`ViewHighlightsViewModel`](../feature-viewhighlights/src/main/java/com/sriniketh/feature_viewhighlights/ViewHighlightsViewModel.kt)):
 - **Delete** → `HighlightsRepository.deleteHighlightFromDb` → `HighlightDao.deleteHighlightById(id)`.
 - **Export** → see flow 6.
-- **Camera permission denied** → `permission_denied` snackbar. The screen's camera-permission
-  launcher requests `CAMERA`; on grant it navigates into the capture flow, on deny it dispatches the
-  denied action. The FAB click itself is gated by local Composable state in `ViewHighlights`
-  (not routed through the ViewModel): first tap always requests the permission; once it has been
-  requested and denied, subsequent taps check `shouldShowCameraPermissionRationale` — if true, a
-  rationale `AlertDialog` is shown before re-requesting; if false (permanently denied / "don't ask
-  again"), a Settings `AlertDialog` is shown instead, whose confirm action deep-links to
-  `Settings.ACTION_APPLICATION_DETAILS_SETTINGS` for the app.
+- **Camera permission** → gated by local Composable state in
+  [`CameraPermissionGate`](../feature-viewhighlights/src/main/java/com/sriniketh/feature_viewhighlights/CameraPermissionGate.kt),
+  not the ViewModel. Each FAB tap checks, in order:
+  1. `CAMERA` is granted → navigate into the capture flow. The live grant is read on every tap, so a
+     grant made in Settings is picked up on return.
+  2. `shouldShowRequestPermissionRationale` is true → rationale `AlertDialog`, whose confirm action
+     requests the permission.
+  3. The last request was a permanent denial → Settings `AlertDialog`, whose confirm action opens
+     `Settings.ACTION_APPLICATION_DETAILS_SETTINGS` for the app.
+  4. Otherwise → request the permission directly.
+
+  A denial counts as permanent only when the rationale flag was true before the request and false
+  after it, so dismissing the system prompt leads to another request. Every denied result also
+  dispatches `OnCameraPermissionDenied`, which shows the `permission_denied` snackbar with an
+  "Open settings" action. That action is the way out when a permanent denial predates the current
+  screen instance, because the flag then reads false both before and after the request.
 - Adding a highlight navigates to `CaptureAndCropImage(bookId)`; editing one navigates to
   `SaveHighlightFromHighlightId(bookId, highlightId)`.
 

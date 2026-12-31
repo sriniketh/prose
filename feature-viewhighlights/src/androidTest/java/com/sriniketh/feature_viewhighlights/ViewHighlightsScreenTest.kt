@@ -1,21 +1,28 @@
 package com.sriniketh.feature_viewhighlights
 
-import android.Manifest
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.rule.GrantPermissionRule
 import com.sriniketh.core_design.ui.theme.AppTheme
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,9 +33,6 @@ class ViewHighlightsScreenTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
-
-    @get:Rule
-    val grantCameraPermissionRule: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA)
 
     @Test
     fun whenHighlightsListIsEmptyThenEmptyMessageIsDisplayed() {
@@ -432,158 +436,245 @@ class ViewHighlightsScreenTest {
 
     @Test
     fun whenCameraPermissionNeverRequestedThenFabClickRequestsPermission() {
-        val uiState = ViewHighlightsUIState()
-        var actionTriggered: ViewHighlightsAction? = null
+        val cameraPermission = FakeCameraPermission(onRequest = { isGranted = true })
+        val actions = setCameraPermissionContent(cameraPermission)
 
-        composeTestRule.setContent {
-            AppTheme {
-                ViewHighlights(
-                    uiState = uiState,
-                    bookId = "test-book-id",
-                    onAction = { actionTriggered = it }
-                )
-            }
-        }
+        clickAddHighlight()
 
-        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
-        composeTestRule.onNodeWithText("Camera access needed").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Camera access denied").assertDoesNotExist()
-        assertEquals(ViewHighlightsAction.OnCameraPermissionGranted, actionTriggered)
+        assertNoCameraPermissionDialog()
+        assertEquals(1, cameraPermission.requestCount)
+        assertEquals(listOf(ViewHighlightsAction.OnCameraPermissionGranted), actions)
+    }
+
+    @Test
+    fun whenCameraPermissionGrantedThenSecondFabClickNavigatesWithoutDialogOrRequest() {
+        val cameraPermission = FakeCameraPermission(onRequest = { isGranted = true })
+        val actions = setCameraPermissionContent(cameraPermission)
+
+        clickAddHighlight()
+        clickAddHighlight()
+
+        assertNoCameraPermissionDialog()
+        assertEquals(1, cameraPermission.requestCount)
+        assertEquals(
+            listOf(
+                ViewHighlightsAction.OnCameraPermissionGranted,
+                ViewHighlightsAction.OnCameraPermissionGranted
+            ),
+            actions
+        )
     }
 
     @Test
     fun whenCameraPermissionDeniedOnceThenFabClickShowsRationaleDialog() {
-        val uiState = ViewHighlightsUIState()
+        val cameraPermission = FakeCameraPermission(onRequest = { shouldShowRationale = true })
+        val actions = setCameraPermissionContent(cameraPermission)
 
-        composeTestRule.setContent {
-            AppTheme {
-                ViewHighlights(
-                    uiState = uiState,
-                    bookId = "test-book-id",
-                    hasCameraPermissionBeenRequested = true,
-                    shouldShowCameraPermissionRationale = { true },
-                    onAction = {}
-                )
-            }
-        }
+        clickAddHighlight()
+        clickAddHighlight()
 
-        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
         composeTestRule.onNodeWithText("Camera access needed").assertIsDisplayed()
+        assertEquals(1, cameraPermission.requestCount)
+        assertEquals(listOf(ViewHighlightsAction.OnCameraPermissionDenied), actions)
+    }
+
+    @Test
+    fun whenSystemPromptIsDismissedThenNextFabClickRequestsPermissionAgain() {
+        val cameraPermission = FakeCameraPermission()
+        val actions = setCameraPermissionContent(cameraPermission)
+
+        clickAddHighlight()
+        clickAddHighlight()
+
+        assertNoCameraPermissionDialog()
+        assertEquals(2, cameraPermission.requestCount)
+        assertEquals(
+            listOf(
+                ViewHighlightsAction.OnCameraPermissionDenied,
+                ViewHighlightsAction.OnCameraPermissionDenied
+            ),
+            actions
+        )
+    }
+
+    @Test
+    fun whenSystemPromptIsDismissedAfterRationaleThenNextFabClickShowsRationaleDialog() {
+        val cameraPermission = FakeCameraPermission(shouldShowRationale = true)
+        setCameraPermissionContent(cameraPermission)
+
+        clickAddHighlight()
+        composeTestRule.onNodeWithTag("CameraPermissionRationaleConfirmButton").performClick()
+        clickAddHighlight()
+
+        composeTestRule.onNodeWithText("Camera access needed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Camera access denied").assertDoesNotExist()
     }
 
     @Test
     fun whenRationaleDialogConfirmedThenDialogDismissesAndPermissionIsRequestedAgain() {
-        val uiState = ViewHighlightsUIState()
-        var actionTriggered: ViewHighlightsAction? = null
+        val cameraPermission = FakeCameraPermission(shouldShowRationale = true, onRequest = { isGranted = true })
+        val actions = setCameraPermissionContent(cameraPermission)
 
-        composeTestRule.setContent {
-            AppTheme {
-                ViewHighlights(
-                    uiState = uiState,
-                    bookId = "test-book-id",
-                    hasCameraPermissionBeenRequested = true,
-                    shouldShowCameraPermissionRationale = { true },
-                    onAction = { actionTriggered = it }
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
+        clickAddHighlight()
         composeTestRule.onNodeWithTag("CameraPermissionRationaleConfirmButton").performClick()
-        composeTestRule.onNodeWithText("Camera access needed").assertDoesNotExist()
-        assertEquals(ViewHighlightsAction.OnCameraPermissionGranted, actionTriggered)
+
+        assertNoCameraPermissionDialog()
+        assertEquals(1, cameraPermission.requestCount)
+        assertEquals(listOf(ViewHighlightsAction.OnCameraPermissionGranted), actions)
     }
 
     @Test
     fun whenRationaleDialogCancelledThenDialogDismissesWithoutRequestingPermission() {
-        val uiState = ViewHighlightsUIState()
-        var actionTriggered: ViewHighlightsAction? = null
+        val cameraPermission = FakeCameraPermission(shouldShowRationale = true)
+        val actions = setCameraPermissionContent(cameraPermission)
 
-        composeTestRule.setContent {
-            AppTheme {
-                ViewHighlights(
-                    uiState = uiState,
-                    bookId = "test-book-id",
-                    hasCameraPermissionBeenRequested = true,
-                    shouldShowCameraPermissionRationale = { true },
-                    onAction = { actionTriggered = it }
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
+        clickAddHighlight()
         composeTestRule.onNodeWithTag("CameraPermissionRationaleCancelButton").performClick()
-        composeTestRule.onNodeWithText("Camera access needed").assertDoesNotExist()
-        assertEquals(null, actionTriggered)
+
+        assertNoCameraPermissionDialog()
+        assertEquals(0, cameraPermission.requestCount)
+        assertTrue(actions.isEmpty())
     }
 
     @Test
     fun whenCameraPermissionPermanentlyDeniedThenFabClickShowsSettingsDialog() {
-        val uiState = ViewHighlightsUIState()
+        val cameraPermission = permanentlyDenyingCameraPermission()
+        setCameraPermissionContent(cameraPermission)
 
-        composeTestRule.setContent {
-            AppTheme {
-                ViewHighlights(
-                    uiState = uiState,
-                    bookId = "test-book-id",
-                    hasCameraPermissionBeenRequested = true,
-                    shouldShowCameraPermissionRationale = { false },
-                    onAction = {}
-                )
-            }
+        denyPermanentlyAndClickAddHighlight()
+
+        composeTestRule.onNodeWithText("Camera access denied").assertIsDisplayed()
+        assertEquals(1, cameraPermission.requestCount)
+    }
+
+    @Test
+    fun whenPermanentDenialSurvivesStateRestorationThenFabClickShowsSettingsDialog() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+        val cameraPermission = permanentlyDenyingCameraPermission()
+        restorationTester.setContent {
+            CameraPermissionContent(cameraPermission = cameraPermission, onAction = {})
         }
+        clickAddHighlight()
+        composeTestRule.onNodeWithTag("CameraPermissionRationaleConfirmButton").performClick()
 
-        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
+        restorationTester.emulateSavedInstanceStateRestore()
+        clickAddHighlight()
+
         composeTestRule.onNodeWithText("Camera access denied").assertIsDisplayed()
     }
 
     @Test
-    fun whenSettingsDialogConfirmedThenOnOpenAppSettingsIsCalled() {
-        val uiState = ViewHighlightsUIState()
-        var settingsOpened = false
-
-        composeTestRule.setContent {
-            AppTheme {
-                ViewHighlights(
-                    uiState = uiState,
-                    bookId = "test-book-id",
-                    hasCameraPermissionBeenRequested = true,
-                    shouldShowCameraPermissionRationale = { false },
-                    onOpenAppSettings = { settingsOpened = true },
-                    onAction = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
+    fun whenPermissionIsGrantedInSettingsThenFabClickNavigatesWithoutDialog() {
+        val cameraPermission = permanentlyDenyingCameraPermission()
+        val actions = setCameraPermissionContent(cameraPermission)
+        denyPermanentlyAndClickAddHighlight()
         composeTestRule.onNodeWithTag("CameraPermissionSettingsConfirmButton").performClick()
+
+        cameraPermission.isGranted = true
+        clickAddHighlight()
+
+        assertNoCameraPermissionDialog()
+        assertEquals(1, cameraPermission.requestCount)
+        assertEquals(ViewHighlightsAction.OnCameraPermissionGranted, actions.last())
+    }
+
+    @Test
+    fun whenReturningFromSettingsWithoutGrantThenFabClickRequestsPermissionAgain() {
+        val cameraPermission = permanentlyDenyingCameraPermission()
+        setCameraPermissionContent(cameraPermission)
+        denyPermanentlyAndClickAddHighlight()
+        composeTestRule.onNodeWithTag("CameraPermissionSettingsConfirmButton").performClick()
+
+        clickAddHighlight()
+
+        assertNoCameraPermissionDialog()
+        assertEquals(2, cameraPermission.requestCount)
+    }
+
+    @Test
+    fun whenSettingsDialogConfirmedThenOnOpenAppSettingsIsCalled() {
+        var settingsOpened = false
+        setCameraPermissionContent(
+            cameraPermission = permanentlyDenyingCameraPermission(),
+            onOpenAppSettings = { settingsOpened = true }
+        )
+
+        denyPermanentlyAndClickAddHighlight()
+        composeTestRule.onNodeWithTag("CameraPermissionSettingsConfirmButton").performClick()
+
         composeTestRule.onNodeWithText("Camera access denied").assertDoesNotExist()
         assertTrue(settingsOpened)
     }
 
     @Test
     fun whenSettingsDialogCancelledThenDialogDismissesWithoutOpeningSettings() {
-        val uiState = ViewHighlightsUIState()
         var settingsOpened = false
+        setCameraPermissionContent(
+            cameraPermission = permanentlyDenyingCameraPermission(),
+            onOpenAppSettings = { settingsOpened = true }
+        )
 
+        denyPermanentlyAndClickAddHighlight()
+        composeTestRule.onNodeWithTag("CameraPermissionSettingsCancelButton").performClick()
+
+        composeTestRule.onNodeWithText("Camera access denied").assertDoesNotExist()
+        assertFalse(settingsOpened)
+    }
+
+    private fun setCameraPermissionContent(
+        cameraPermission: FakeCameraPermission,
+        onOpenAppSettings: () -> Unit = {}
+    ): List<ViewHighlightsAction> {
+        val actions = mutableListOf<ViewHighlightsAction>()
         composeTestRule.setContent {
+            CameraPermissionContent(
+                cameraPermission = cameraPermission,
+                onOpenAppSettings = onOpenAppSettings,
+                onAction = { actions += it }
+            )
+        }
+        return actions
+    }
+
+    @Composable
+    private fun CameraPermissionContent(
+        cameraPermission: FakeCameraPermission,
+        onAction: (ViewHighlightsAction) -> Unit,
+        onOpenAppSettings: () -> Unit = {}
+    ) {
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides cameraPermission) {
             AppTheme {
                 ViewHighlights(
-                    uiState = uiState,
+                    uiState = ViewHighlightsUIState(),
                     bookId = "test-book-id",
-                    hasCameraPermissionBeenRequested = true,
-                    shouldShowCameraPermissionRationale = { false },
-                    onOpenAppSettings = { settingsOpened = true },
-                    onAction = {}
+                    isCameraPermissionGranted = { cameraPermission.isGranted },
+                    shouldShowCameraPermissionRationale = { cameraPermission.shouldShowRationale },
+                    onOpenAppSettings = onOpenAppSettings,
+                    onAction = onAction
                 )
             }
         }
-
-        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
-        composeTestRule.onNodeWithTag("CameraPermissionSettingsCancelButton").performClick()
-        composeTestRule.onNodeWithText("Camera access denied").assertDoesNotExist()
-        assertEquals(false, settingsOpened)
     }
+
+    private fun clickAddHighlight() {
+        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
+    }
+
+    private fun denyPermanentlyAndClickAddHighlight() {
+        clickAddHighlight()
+        composeTestRule.onNodeWithTag("CameraPermissionRationaleConfirmButton").performClick()
+        clickAddHighlight()
+    }
+
+    private fun assertNoCameraPermissionDialog() {
+        composeTestRule.onNodeWithText("Camera access needed").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Camera access denied").assertDoesNotExist()
+    }
+
+    private fun permanentlyDenyingCameraPermission() = FakeCameraPermission(
+        shouldShowRationale = true,
+        onRequest = { shouldShowRationale = false }
+    )
 
     private fun createTestHighlightUIState(
         id: String = "test-id",
@@ -594,4 +685,26 @@ class ViewHighlightsScreenTest {
         text = text,
         savedOn = savedOn
     )
+}
+
+private class FakeCameraPermission(
+    var isGranted: Boolean = false,
+    var shouldShowRationale: Boolean = false,
+    private val onRequest: FakeCameraPermission.() -> Unit = {}
+) : ActivityResultRegistryOwner {
+    var requestCount = 0
+        private set
+
+    override val activityResultRegistry = object : ActivityResultRegistry() {
+        override fun <I, O> onLaunch(
+            requestCode: Int,
+            contract: ActivityResultContract<I, O>,
+            input: I,
+            options: ActivityOptionsCompat?
+        ) {
+            requestCount++
+            onRequest()
+            dispatchResult(requestCode, isGranted)
+        }
+    }
 }
