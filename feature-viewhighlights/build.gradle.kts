@@ -12,4 +12,6 @@ dependencies {
 
     testImplementation(project(":core-platform"))
     testImplementation(libs.mockk)
+
+    androidTestImplementation(project(":core-platform"))
 }

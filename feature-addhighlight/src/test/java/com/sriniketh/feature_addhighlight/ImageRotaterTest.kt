@@ -1,6 +1,13 @@
 package com.sriniketh.feature_addhighlight
 
+import android.content.Context
+import android.net.Uri
+import io.mockk.every
+import io.mockk.mockk
+import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -93,5 +100,21 @@ class ImageRotaterTest {
         )
 
         assertEquals(0, sampleSize and (sampleSize - 1))
+    }
+
+    @Test
+    fun `when image cannot be opened then null is returned`() {
+        val uri = mockk<Uri>()
+        val context = mockk<Context> { every { contentResolver.openInputStream(uri) } returns null }
+
+        assertNull(ImageRotater.getRotatedBitmap(context, uri))
+    }
+
+    @Test
+    fun `when opening image is cancelled then cancellation propagates`() {
+        val uri = mockk<Uri>()
+        val context = mockk<Context> { every { contentResolver.openInputStream(uri) } throws CancellationException() }
+
+        assertThrows(CancellationException::class.java) { ImageRotater.getRotatedBitmap(context, uri) }
     }
 }
