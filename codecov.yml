@@ -1,6 +1,10 @@
 codecov:
   max_report_age: false
 
+flag_management:
+  default_rules:
+    carryforward: true
+
 coverage:
   status:
     project: off
