@@ -1,6 +1,5 @@
 package com.sriniketh.feature_addhighlight
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,13 +49,9 @@ import kotlinx.coroutines.launch
 fun EditAndSaveHighlightScreen(
     modifier: Modifier = Modifier,
     viewModel: EditAndSaveHighlightViewModel = hiltViewModel(),
-    uri: Uri,
     bookId: String,
     goBack: () -> Unit
 ) {
-    LaunchedEffect(key1 = bookId) {
-        viewModel.processImageForHighlightText(uri)
-    }
     val editHighlightUiState: EditAndSaveHighlightUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -101,10 +96,6 @@ fun EditAndSaveHighlightScreen(
     bookId: String,
     goBack: () -> Unit
 ) {
-    LaunchedEffect(key1 = highlightId) {
-        viewModel.loadHighlightText(highlightId)
-    }
-
     val editHighlightUiState: EditAndSaveHighlightUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current

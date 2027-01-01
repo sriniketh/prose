@@ -74,7 +74,9 @@ fun CaptureAndCropImageScreen(
         }
 
         is CaptureAndCropImageScreenState.ImageCapturedAndCropped -> {
-            onImageCaptured(screenState.croppedImageUri)
+            LaunchedEffect(screenState) {
+                onImageCaptured(screenState.croppedImageUri)
+            }
         }
     }
 }

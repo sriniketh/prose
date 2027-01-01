@@ -2,6 +2,7 @@ package com.sriniketh.feature_viewhighlights
 
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sriniketh.core_data.HighlightsRepository
@@ -26,22 +27,24 @@ import kotlinx.coroutines.launch
 class ViewHighlightsViewModel @Inject constructor(
     private val highlightsRepository: HighlightsRepository,
     private val exportHighlightsUseCase: ExportHighlightsUseCase,
-    private val formatHighlightTimestampUseCase: FormatHighlightTimestampUseCase
+    private val formatHighlightTimestampUseCase: FormatHighlightTimestampUseCase,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     private val _highlightsUIStateFlow: MutableStateFlow<ViewHighlightsUIState> =
-        MutableStateFlow(ViewHighlightsUIState())
+        MutableStateFlow(ViewHighlightsUIState(isLoading = true))
     internal val highlightsUIStateFlow: StateFlow<ViewHighlightsUIState> =
         _highlightsUIStateFlow.asStateFlow()
 
     private val _effects = Channel<ViewHighlightsEffect>(Channel.BUFFERED)
     internal val effects: Flow<ViewHighlightsEffect> = _effects.receiveAsFlow()
 
-    internal fun getHighlights(bookId: String) {
+    init {
+        loadHighlights(bookId = checkNotNull(savedStateHandle[BOOK_ID_ARG]))
+    }
+
+    private fun loadHighlights(bookId: String) {
         viewModelScope.launch {
-            _highlightsUIStateFlow.update { state ->
-                state.copy(isLoading = true)
-            }
             highlightsRepository.getAllHighlightsForBookFromDb(bookId).collect { result ->
                 if (result.isSuccess) {
                     val highlights = result.getOrThrow()
@@ -122,6 +125,10 @@ class ViewHighlightsViewModel @Inject constructor(
         text = text,
         savedOn = formatHighlightTimestampUseCase(savedOnEpochMillis)
     )
+
+    private companion object {
+        const val BOOK_ID_ARG = "bookId"
+    }
 }
 
 internal data class ViewHighlightsUIState(

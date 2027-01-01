@@ -130,6 +130,17 @@ uses a sealed `ViewHighlightsAction` dispatched through a single `processAction(
 **Collection in Compose** — screens read state with `collectAsStateWithLifecycle()` and drain effects
 inside `repeatOnLifecycle(STARTED)`.
 
+**Nav args and one-shot loads** — a ViewModel that loads data for a nav arg (`bookId`, `uri`,
+`highlightId`) injects `SavedStateHandle`, which `hiltViewModel()` fills from the current
+`NavBackStackEntry`, and starts the load from `init`. The key is the property name on the
+`@Serializable` route in
+[`Navigation.kt`](../app/src/main/java/com/sriniketh/prose/Navigation.kt), and the value is already
+URL-decoded. Screens must not start the load from a `LaunchedEffect`: rotation rebuilds the
+composition but keeps the ViewModel, so the effect would run the load again on the same instance.
+State that must also survive process death is written back to the same `SavedStateHandle`:
+`EditAndSaveHighlightViewModel` keeps the draft text and the original `savedOnEpochMillis`, and
+`CaptureAndCropImageViewModel` keeps the photo URI and whether the photo has been taken.
+
 **State design conventions:**
 - UI state classes hold only what the screen renders. Domain models are mapped to per-screen
   `*UiState` types inside the ViewModel (e.g. `Book.asBookshelfUIState()`).

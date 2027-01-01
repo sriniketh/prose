@@ -1,6 +1,7 @@
 package com.sriniketh.feature_searchbooks
 
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sriniketh.core_data.BooksRepository
@@ -20,10 +21,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class BookInfoViewModel @Inject constructor(private val booksRepository: BooksRepository) : ViewModel() {
+class BookInfoViewModel @Inject constructor(
+    private val booksRepository: BooksRepository,
+    savedStateHandle: SavedStateHandle
+) : ViewModel() {
 
     private val _uiState: MutableStateFlow<BookInfoUiState> =
-        MutableStateFlow(BookInfoUiState())
+        MutableStateFlow(BookInfoUiState(isLoading = true))
     internal val uiState: StateFlow<BookInfoUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<BookInfoEffect>(Channel.BUFFERED)
@@ -31,11 +35,12 @@ class BookInfoViewModel @Inject constructor(private val booksRepository: BooksRe
 
     private var currentBook: Book? = null
 
-    fun getBookDetail(volumeId: String) {
+    init {
+        loadBookDetail(volumeId = checkNotNull(savedStateHandle[BOOK_ID_ARG]))
+    }
+
+    private fun loadBookDetail(volumeId: String) {
         viewModelScope.launch {
-            _uiState.update { state ->
-                state.copy(isLoading = true)
-            }
             val result = booksRepository.fetchBookInfo(volumeId)
             if (result.isSuccess) {
                 val book = result.getOrThrow()
@@ -92,6 +97,10 @@ class BookInfoViewModel @Inject constructor(private val booksRepository: BooksRe
         averageRating = info.averageRating,
         ratingsCount = info.ratingsCount
     )
+
+    private companion object {
+        const val BOOK_ID_ARG = "bookId"
+    }
 }
 
 data class BookInfoUiState(

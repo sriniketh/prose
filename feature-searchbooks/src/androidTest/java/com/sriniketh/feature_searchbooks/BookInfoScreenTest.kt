@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sriniketh.core_design.ui.theme.AppTheme
 import com.sriniketh.feature_searchbooks.fakes.FakeBooksRepository
@@ -364,13 +365,15 @@ class BookInfoScreenTest {
     @Test
     fun whenBookIdIsProvidedThenBookDetailIsLoadedFromScreen() {
         val fakeBooksRepository = FakeBooksRepository()
-        val viewModel = BookInfoViewModel(fakeBooksRepository)
+        val viewModel = BookInfoViewModel(
+            fakeBooksRepository,
+            SavedStateHandle(mapOf("bookId" to "test-volume-id"))
+        )
 
         composeTestRule.setContent {
             AppTheme {
                 BookInfoScreen(
                     viewModel = viewModel,
-                    bookId = "test-volume-id",
                     goBack = {}
                 )
             }
@@ -385,13 +388,15 @@ class BookInfoScreenTest {
         val fakeBooksRepository = FakeBooksRepository().apply {
             shouldFetchBookInfoThrowException = true
         }
-        val viewModel = BookInfoViewModel(fakeBooksRepository)
+        val viewModel = BookInfoViewModel(
+            fakeBooksRepository,
+            SavedStateHandle(mapOf("bookId" to "test-volume-id"))
+        )
 
         composeTestRule.setContent {
             AppTheme {
                 BookInfoScreen(
                     viewModel = viewModel,
-                    bookId = "test-volume-id",
                     goBack = {}
                 )
             }
@@ -409,14 +414,16 @@ class BookInfoScreenTest {
         val fakeBooksRepository = FakeBooksRepository().apply {
             doesBookExistResult = false
         }
-        val viewModel = BookInfoViewModel(fakeBooksRepository)
+        val viewModel = BookInfoViewModel(
+            fakeBooksRepository,
+            SavedStateHandle(mapOf("bookId" to "test-volume-id"))
+        )
         var onBookAddedToShelfCalled = false
 
         composeTestRule.setContent {
             AppTheme {
                 BookInfoScreen(
                     viewModel = viewModel,
-                    bookId = "test-volume-id",
                     goBack = {},
                     onBookAddedToShelf = { onBookAddedToShelfCalled = true }
                 )
@@ -436,14 +443,16 @@ class BookInfoScreenTest {
     @Test
     fun whenBackButtonIsClickedFromScreenThenGoBackIsCalled() {
         val fakeBooksRepository = FakeBooksRepository()
-        val viewModel = BookInfoViewModel(fakeBooksRepository)
+        val viewModel = BookInfoViewModel(
+            fakeBooksRepository,
+            SavedStateHandle(mapOf("bookId" to "test-volume-id"))
+        )
         var goBackCalled = false
 
         composeTestRule.setContent {
             AppTheme {
                 BookInfoScreen(
                     viewModel = viewModel,
-                    bookId = "test-volume-id",
                     goBack = { goBackCalled = true }
                 )
             }

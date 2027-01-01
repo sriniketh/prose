@@ -1,17 +1,33 @@
 package com.sriniketh.prose
 
+import android.Manifest
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.MediaStore
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.core.content.IntentCompat
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.sriniketh.core_db.BookDatabase
 import com.sriniketh.core_db.entity.BookEntity
+import com.sriniketh.core_db.entity.HighlightEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +61,14 @@ private class SeededBookRule : ExternalResource() {
         withDatabase { it.bookDao().deleteBook(book) }
     }
 
+    fun seedHighlight(text: String) {
+        withDatabase {
+            it.highlightDao().insertHighlight(
+                HighlightEntity(id = "${book.id}-highlight", bookId = book.id, text = text, savedOnEpochMillis = 0L)
+            )
+        }
+    }
+
     private fun withDatabase(action: suspend (BookDatabase) -> Unit) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.databaseBuilder(context, BookDatabase::class.java, BOOK_DATABASE_NAME).build()
@@ -53,6 +77,19 @@ private class SeededBookRule : ExternalResource() {
         } finally {
             database.close()
         }
+    }
+}
+
+private class FakeCameraMonitor(private val context: Context) : Instrumentation.ActivityMonitor() {
+
+    override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+        if (intent.action != MediaStore.ACTION_IMAGE_CAPTURE) return null
+        val outputUri = checkNotNull(IntentCompat.getParcelableExtra(intent, MediaStore.EXTRA_OUTPUT, Uri::class.java))
+        val photo = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        checkNotNull(context.contentResolver.openOutputStream(outputUri)).use { outputStream ->
+            photo.compress(Bitmap.CompressFormat.JPEG, 100, outputStream)
+        }
+        return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
     }
 }
 
@@ -114,6 +151,66 @@ class ProseAppScreenNavigationTest {
 
         composeTestRule.onNodeWithText("Bookshelf").assertIsDisplayed()
         composeTestRule.onNodeWithTag("BookItem_$seededBookId").assertIsDisplayed()
+    }
+
+    @Test
+    fun whenBackIsPressedFromTheEditorAfterCapturingThenViewHighlightsScreenIsDisplayed() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.CAMERA)
+        val fakeCameraMonitor = FakeCameraMonitor(context)
+        instrumentation.addMonitor(fakeCameraMonitor)
+        try {
+            openHighlightsOfSeededBook()
+            composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 10_000) {
+                composeTestRule.onAllNodes(hasContentDescription("Done cropping button") and isEnabled())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithContentDescription("Done cropping button").performClick()
+            waitUntilEditorIsDisplayed()
+
+            pressBack()
+
+            composeTestRule.onNodeWithTag("AddHighlightTextField").assertDoesNotExist()
+            composeTestRule.onNodeWithText("Saved highlights").assertIsDisplayed()
+        } finally {
+            instrumentation.removeMonitor(fakeCameraMonitor)
+        }
+    }
+
+    @Test
+    fun whenActivityIsRecreatedWhileEditingAHighlightThenUnsavedEditsAreKept() {
+        seededBookRule.seedHighlight("Original text")
+        openHighlightsOfSeededBook()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(hasText("Original text")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithContentDescription("Options Menu").performClick()
+        composeTestRule.onNodeWithTag("HighlightMenuItemEdit").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(hasText("Original text") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitUntilEditorIsDisplayed()
+        composeTestRule.onNodeWithTag("AddHighlightTextField").performTextReplacement("Unsaved edit")
+
+        composeTestRule.activityRule.scenario.recreate()
+
+        composeTestRule.onNodeWithTag("AddHighlightTextField").assertTextEquals("Unsaved edit")
+    }
+
+    private fun openHighlightsOfSeededBook() {
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            runCatching { composeTestRule.onNodeWithTag("BookItem_$seededBookId").assertIsDisplayed() }.isSuccess
+        }
+        composeTestRule.onNodeWithTag("BookItem_$seededBookId").performClick()
+        composeTestRule.onNodeWithText("Saved highlights").assertIsDisplayed()
+    }
+
+    private fun waitUntilEditorIsDisplayed() {
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule.onAllNodesWithTag("AddHighlightTextField").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun pressBack() {

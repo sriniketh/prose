@@ -18,13 +18,13 @@ class FakeBooksRepository : BooksRepository {
     var shouldDeleteBookFromDbThrowException = false
 
     var searchQueryPassed: String? = null
-    var volumeIdPassed: String? = null
     var bookIdPassed: String? = null
     var insertedBook: Book? = null
     var deletedBook: Book? = null
     var doesBookExistResult = false
 
     val queriesSearched: MutableList<String> = mutableListOf()
+    val volumeIdsFetched: MutableList<String> = mutableListOf()
     var searchDelayMillis: Long = 0L
     var searchResultBuilder: (String) -> BookSearch = { BookSearch(items = listOf(fakeBook)) }
 
@@ -58,7 +58,7 @@ class FakeBooksRepository : BooksRepository {
     }
 
     override suspend fun fetchBookInfo(volumeId: String): Result<Book> {
-        volumeIdPassed = volumeId
+        volumeIdsFetched.add(volumeId)
         return if (shouldFetchBookInfoThrowException) {
             Result.failure(RuntimeException("Fetch book info failed"))
         } else {

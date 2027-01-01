@@ -33,8 +33,8 @@ class CaptureAndCropImageViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val imageUri: Uri by lazy {
-        savedStateHandle.get<Uri>("imageUri") ?: fileSource.createNewFile("${UUID.randomUUID()}.jpg").also {
-            savedStateHandle["imageUri"] = it
+        savedStateHandle.get<Uri>(IMAGE_URI_KEY) ?: fileSource.createNewFile("${UUID.randomUUID()}.jpg").also {
+            savedStateHandle[IMAGE_URI_KEY] = it
         }
     }
 
@@ -45,7 +45,16 @@ class CaptureAndCropImageViewModel @Inject constructor(
     private val _effects = Channel<CaptureAndCropImageEffect>(Channel.BUFFERED)
     internal val effects: Flow<CaptureAndCropImageEffect> = _effects.receiveAsFlow()
 
+    init {
+        if (savedStateHandle.get<Boolean>(IS_PHOTO_CAPTURED_KEY) == true) loadCapturedPhoto()
+    }
+
     internal fun onImageCaptured() {
+        savedStateHandle[IS_PHOTO_CAPTURED_KEY] = true
+        loadCapturedPhoto()
+    }
+
+    private fun loadCapturedPhoto() {
         _screenState.update { CaptureAndCropImageScreenState.CropImage() }
         viewModelScope.launch {
             val photo = getRotatedBitmapUseCase(imageUri)?.let { CropPhoto.Loaded(it) } ?: CropPhoto.LoadFailed
@@ -54,6 +63,7 @@ class CaptureAndCropImageViewModel @Inject constructor(
     }
 
     internal fun onRetakePhoto() {
+        savedStateHandle[IS_PHOTO_CAPTURED_KEY] = false
         _screenState.update { CaptureAndCropImageScreenState.CaptureImage(imageUri) }
     }
 
@@ -76,8 +86,14 @@ class CaptureAndCropImageViewModel @Inject constructor(
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             fileSource.deleteFile(imageUri)
         }
-        savedStateHandle.remove<Uri>("imageUri")
+        savedStateHandle.remove<Uri>(IMAGE_URI_KEY)
+        savedStateHandle.remove<Boolean>(IS_PHOTO_CAPTURED_KEY)
         super.onCleared()
+    }
+
+    private companion object {
+        const val IMAGE_URI_KEY = "imageUri"
+        const val IS_PHOTO_CAPTURED_KEY = "isPhotoCaptured"
     }
 }
 

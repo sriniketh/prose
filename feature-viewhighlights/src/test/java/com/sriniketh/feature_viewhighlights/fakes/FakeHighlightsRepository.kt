@@ -11,7 +11,8 @@ class FakeHighlightsRepository : HighlightsRepository {
 
     var shouldGetAllHighlightsForBookFromDbThrowException = false
     var shouldDeleteHighlightFromDbThrowException = false
-    var bookIdPassed: String? = null
+    var shouldFailAfterEmittingHighlights = false
+    val bookIdsCollected = mutableListOf<String>()
     var deletedHighlightId: String? = null
 
     val fakeHighlightSavedOnDateTime: LocalDateTime = LocalDateTime.of(2023, 1, 1, 12, 0)
@@ -33,11 +34,14 @@ class FakeHighlightsRepository : HighlightsRepository {
     override suspend fun loadHighlightFromDb(highlightId: String): Result<Highlight> = Result.success(fakeHighlight)
 
     override fun getAllHighlightsForBookFromDb(bookId: String): Flow<Result<List<Highlight>>> = flow {
-        bookIdPassed = bookId
+        bookIdsCollected.add(bookId)
         if (shouldGetAllHighlightsForBookFromDbThrowException) {
             emit(Result.failure(RuntimeException("Get all highlights failed")))
         } else {
             emit(Result.success(highlightsToReturn))
+            if (shouldFailAfterEmittingHighlights) {
+                emit(Result.failure(RuntimeException("Get all highlights failed")))
+            }
         }
     }
 

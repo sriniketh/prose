@@ -1,12 +1,16 @@
 package com.sriniketh.feature_addhighlight
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.sriniketh.feature_addhighlight.fakes.FakeDateTimeSource
 import com.sriniketh.feature_addhighlight.fakes.FakeFileSource
 import com.sriniketh.feature_addhighlight.fakes.FakeHighlightsRepository
 import com.sriniketh.feature_addhighlight.fakes.FakeTextAnalyzer
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +26,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+private const val IMAGE_URI = "content://test/image.jpg"
+private const val HIGHLIGHT_ID = "highlight-id"
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditAndSaveHighlightViewModelTest {
     private lateinit var fakeDateTimeSource: FakeDateTimeSource
@@ -29,6 +36,7 @@ class EditAndSaveHighlightViewModelTest {
     private lateinit var fakeHighlightsRepository: FakeHighlightsRepository
     private lateinit var fakeFileSource: FakeFileSource
     private lateinit var viewModel: EditAndSaveHighlightViewModel
+    private val imageUri = mockk<Uri>()
 
     @Before
     fun setup() {
@@ -38,18 +46,29 @@ class EditAndSaveHighlightViewModelTest {
         fakeHighlightsRepository = FakeHighlightsRepository()
         fakeFileSource = FakeFileSource()
 
-        viewModel = EditAndSaveHighlightViewModel(
-            dateTimeSource = fakeDateTimeSource,
-            textAnalyzer = fakeTextAnalyzer,
-            highlightsRepository = fakeHighlightsRepository,
-            fileSource = fakeFileSource
-        )
+        mockkStatic(Uri::class)
+        every { Uri.parse(IMAGE_URI) } returns imageUri
+
+        viewModel = buildViewModel()
     }
 
     @After
     fun tearDown() {
+        unmockkStatic(Uri::class)
         Dispatchers.resetMain()
     }
+
+    private fun buildViewModel(savedStateHandle: SavedStateHandle = SavedStateHandle()) = EditAndSaveHighlightViewModel(
+        dateTimeSource = fakeDateTimeSource,
+        textAnalyzer = fakeTextAnalyzer,
+        highlightsRepository = fakeHighlightsRepository,
+        fileSource = fakeFileSource,
+        savedStateHandle = savedStateHandle
+    )
+
+    private fun newHighlightSavedState() = SavedStateHandle(mapOf("uri" to IMAGE_URI))
+
+    private fun existingHighlightSavedState() = SavedStateHandle(mapOf("highlightId" to HIGHLIGHT_ID))
 
     @Test
     fun `when initialized then state has correct defaults`() = runTest {
@@ -74,93 +93,6 @@ class EditAndSaveHighlightViewModelTest {
             val updatedState = awaitItem()
             assertEquals(newText, updatedState.highlightText)
         }
-    }
-
-    @Test
-    fun `when process image for highlight text is called then loading is set to true`() = runTest {
-        val fakeUri = mockk<Uri>()
-
-        viewModel.uiState.test {
-            val initialState = awaitItem()
-            assertFalse(initialState.isLoading)
-
-            viewModel.processImageForHighlightText(fakeUri)
-
-            val loadingState = awaitItem()
-            assertTrue(loadingState.isLoading)
-
-            skipItems(1)
-        }
-    }
-
-    @Test
-    fun `when process image for highlight text succeeds then text is updated`() = runTest {
-        val fakeUri = mockk<Uri>()
-        fakeTextAnalyzer.textToReturn = "Processed text from image"
-
-        viewModel.uiState.test {
-            awaitItem()
-
-            viewModel.processImageForHighlightText(fakeUri)
-            skipItems(1)
-
-            val resultState = awaitItem()
-            assertFalse(resultState.isLoading)
-            assertEquals("Processed text from image", resultState.highlightText)
-        }
-    }
-
-    @Test
-    fun `when process image for highlight text fails then error is shown`() = runTest {
-        val fakeUri = mockk<Uri>()
-        fakeTextAnalyzer.shouldThrowException = true
-
-        viewModel.effects.test {
-            viewModel.processImageForHighlightText(fakeUri)
-
-            assertEquals(
-                EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message),
-                awaitItem()
-            )
-        }
-
-        assertFalse(viewModel.uiState.value.isLoading)
-    }
-
-    @Test
-    fun `when process image for highlight text completes then file is deleted`() = runTest {
-        val fakeUri = mockk<Uri>()
-
-        viewModel.processImageForHighlightText(fakeUri)
-        advanceUntilIdle()
-
-        assertTrue(fakeFileSource.deletedUris.contains(fakeUri))
-    }
-
-    @Test
-    fun `when process image for highlight text succeeds then newlines are replaced with spaces`() = runTest {
-        val fakeUri = mockk<Uri>()
-        fakeTextAnalyzer.textToReturn = "Line one\nLine two\nLine three"
-
-        viewModel.uiState.test {
-            awaitItem()
-
-            viewModel.processImageForHighlightText(fakeUri)
-            skipItems(1)
-
-            val resultState = awaitItem()
-            assertEquals("Line one Line two Line three", resultState.highlightText)
-        }
-    }
-
-    @Test
-    fun `when process image for highlight text is called then correct uri is analyzed`() = runTest {
-        val fakeUri = mockk<Uri>()
-
-        viewModel.processImageForHighlightText(fakeUri)
-        advanceUntilIdle()
-
-        assertEquals(fakeUri, fakeTextAnalyzer.analyzedUri)
     }
 
     @Test
@@ -221,52 +153,6 @@ class EditAndSaveHighlightViewModelTest {
     }
 
     @Test
-    fun `when load highlight text is called then loading is set to true`() = runTest {
-        viewModel.uiState.test {
-            val initialState = awaitItem()
-            assertFalse(initialState.isLoading)
-
-            viewModel.loadHighlightText("highlight-id")
-
-            val loadingState = awaitItem()
-            assertTrue(loadingState.isLoading)
-
-            skipItems(1)
-        }
-    }
-
-    @Test
-    fun `when load highlight text succeeds then text and title are updated`() = runTest {
-        viewModel.uiState.test {
-            awaitItem()
-
-            viewModel.loadHighlightText("highlight-id")
-            skipItems(1)
-
-            val loadedState = awaitItem()
-            assertFalse(loadedState.isLoading)
-            assertEquals("Test highlight text", loadedState.highlightText)
-            assertEquals(R.string.edit_highlight_title_text, loadedState.screenTitle)
-        }
-    }
-
-    @Test
-    fun `when load highlight text fails then error is shown`() = runTest {
-        fakeHighlightsRepository.shouldLoadHighlightFromDbThrowException = true
-
-        viewModel.effects.test {
-            viewModel.loadHighlightText("highlight-id")
-
-            assertEquals(
-                EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message),
-                awaitItem()
-            )
-        }
-
-        assertFalse(viewModel.uiState.value.isLoading)
-    }
-
-    @Test
     fun `when update highlight is called then loading is set to true`() = runTest {
         viewModel.uiState.test {
             val initialState = awaitItem()
@@ -305,10 +191,10 @@ class EditAndSaveHighlightViewModelTest {
 
     @Test
     fun `when highlight was loaded then updating it preserves the original saved on timestamp`() = runTest {
-        viewModel.loadHighlightText("highlight-id")
+        val editViewModel = buildViewModel(existingHighlightSavedState())
         advanceUntilIdle()
 
-        viewModel.updateHighlight("book-id", "edited highlight text", "highlight-id")
+        editViewModel.updateHighlight("book-id", "edited highlight text", HIGHLIGHT_ID)
         advanceUntilIdle()
 
         assertEquals(
@@ -331,5 +217,129 @@ class EditAndSaveHighlightViewModelTest {
         }
 
         assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `when created with an image uri then image is analyzed once and deleted`() = runTest {
+        fakeTextAnalyzer.textToReturn = "Line one\nLine two\nLine three"
+
+        val captureViewModel = buildViewModel(newHighlightSavedState())
+        assertTrue(captureViewModel.uiState.value.isLoading)
+        advanceUntilIdle()
+
+        assertEquals(
+            EditAndSaveHighlightUiState(
+                isLoading = false,
+                screenTitle = R.string.save_highlight_title_text,
+                highlightText = "Line one Line two Line three"
+            ),
+            captureViewModel.uiState.value
+        )
+        assertEquals(listOf(imageUri), fakeTextAnalyzer.analyzedUris)
+        assertEquals(listOf(imageUri), fakeFileSource.deletedUris)
+    }
+
+    @Test
+    fun `when image analysis fails then error is shown and image is deleted`() = runTest {
+        fakeTextAnalyzer.shouldThrowException = true
+
+        val captureViewModel = buildViewModel(newHighlightSavedState())
+
+        captureViewModel.effects.test {
+            assertEquals(
+                EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message),
+                awaitItem()
+            )
+        }
+        assertFalse(captureViewModel.uiState.value.isLoading)
+        assertEquals(listOf(imageUri), fakeFileSource.deletedUris)
+    }
+
+    @Test
+    fun `when created with a highlight id then highlight is loaded once with the edit title`() = runTest {
+        val editViewModel = buildViewModel(existingHighlightSavedState())
+        assertTrue(editViewModel.uiState.value.isLoading)
+        advanceUntilIdle()
+
+        assertEquals(
+            EditAndSaveHighlightUiState(
+                isLoading = false,
+                screenTitle = R.string.edit_highlight_title_text,
+                highlightText = "Test highlight text"
+            ),
+            editViewModel.uiState.value
+        )
+        assertEquals(listOf(HIGHLIGHT_ID), fakeHighlightsRepository.loadedHighlightIds)
+    }
+
+    @Test
+    fun `when loading the highlight fails then error is shown`() = runTest {
+        fakeHighlightsRepository.shouldLoadHighlightFromDbThrowException = true
+
+        val editViewModel = buildViewModel(existingHighlightSavedState())
+
+        editViewModel.effects.test {
+            assertEquals(
+                EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message),
+                awaitItem()
+            )
+        }
+        assertFalse(editViewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `when recreated after editing recognized text then edits are kept and image is not analyzed again`() = runTest {
+        val savedStateHandle = newHighlightSavedState()
+        val originalViewModel = buildViewModel(savedStateHandle)
+        advanceUntilIdle()
+        originalViewModel.updateHighlightText("edited text")
+
+        val recreatedViewModel = buildViewModel(savedStateHandle)
+        advanceUntilIdle()
+
+        assertEquals(
+            EditAndSaveHighlightUiState(
+                screenTitle = R.string.save_highlight_title_text,
+                highlightText = "edited text"
+            ),
+            recreatedViewModel.uiState.value
+        )
+        assertEquals(1, fakeTextAnalyzer.analyzedUris.size)
+    }
+
+    @Test
+    fun `when recreated before the image was analyzed then image is analyzed again`() = runTest {
+        val savedStateHandle = newHighlightSavedState()
+        buildViewModel(savedStateHandle)
+
+        val recreatedViewModel = buildViewModel(savedStateHandle)
+        advanceUntilIdle()
+
+        assertEquals("Fake analyzed text from image", recreatedViewModel.uiState.value.highlightText)
+    }
+
+    @Test
+    fun `when recreated after editing an existing highlight then edits title and saved on time are kept`() = runTest {
+        val savedStateHandle = existingHighlightSavedState()
+        val originalViewModel = buildViewModel(savedStateHandle)
+        advanceUntilIdle()
+        originalViewModel.updateHighlightText("edited text")
+
+        val recreatedViewModel = buildViewModel(savedStateHandle)
+        advanceUntilIdle()
+
+        assertEquals(
+            EditAndSaveHighlightUiState(
+                screenTitle = R.string.edit_highlight_title_text,
+                highlightText = "edited text"
+            ),
+            recreatedViewModel.uiState.value
+        )
+        assertEquals(listOf(HIGHLIGHT_ID), fakeHighlightsRepository.loadedHighlightIds)
+
+        recreatedViewModel.updateHighlight("book-id", "edited text", HIGHLIGHT_ID)
+        advanceUntilIdle()
+
+        assertEquals(1_672_531_200_000L, fakeHighlightsRepository.insertedHighlight?.savedOnEpochMillis)
     }
 }

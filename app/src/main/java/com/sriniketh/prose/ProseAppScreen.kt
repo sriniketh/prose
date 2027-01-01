@@ -4,7 +4,6 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.core.net.toUri
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -68,7 +67,9 @@ internal fun ProseAppScreen(modifier: Modifier = Modifier, navController: NavHos
                     CaptureAndCropImageScreen(
                         modifier = modifier,
                         onImageCaptured = { imageUri ->
-                            navController.navigate(SaveHighlightFromUri(bookId, imageUri.toString()))
+                            navController.navigate(SaveHighlightFromUri(bookId, imageUri.toString())) {
+                                popUpTo<CaptureAndCropImage> { inclusive = true }
+                            }
                         },
                         goBack = {
                             navController.popBackStack(CaptureAndCropImage(bookId), inclusive = true)
@@ -78,7 +79,6 @@ internal fun ProseAppScreen(modifier: Modifier = Modifier, navController: NavHos
                 composable<SaveHighlightFromUri> { backStackEntry ->
                     val route = backStackEntry.toRoute<SaveHighlightFromUri>()
                     EditAndSaveHighlightScreen(
-                        uri = route.uri.toUri(),
                         bookId = route.bookId,
                         goBack = {
                             navController.popBackStack(
@@ -101,10 +101,9 @@ internal fun ProseAppScreen(modifier: Modifier = Modifier, navController: NavHos
                         }
                     )
                 }
-                composable<BookInfo> { backStackEntry ->
+                composable<BookInfo> {
                     BookInfoScreen(
                         modifier = modifier,
-                        bookId = backStackEntry.toRoute<BookInfo>().bookId,
                         goBack = { navController.navigateUp() },
                         onBookAddedToShelf = {
                             navController.getBackStackEntry(Bookshelf)

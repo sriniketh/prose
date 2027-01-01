@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.sriniketh.feature_addhighlight.fakes.FakeFileSource
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -238,5 +239,33 @@ class CaptureAndCropImageViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(imageUri), fakeFileSource.deletedUris)
+    }
+
+    @Test
+    fun `when recreated after photo is captured then crop screen reloads the same photo`() = runTest {
+        captureAndLoadPhoto()
+
+        val recreatedViewModel = buildViewModel()
+
+        assertEquals(
+            CaptureAndCropImageScreenState.CropImage(photo = CropPhoto.Loading),
+            recreatedViewModel.screenState.value
+        )
+        advanceUntilIdle()
+        assertEquals(
+            CaptureAndCropImageScreenState.CropImage(photo = CropPhoto.Loaded(rotatedBitmap)),
+            recreatedViewModel.screenState.value
+        )
+        coVerify(exactly = 2) { getRotatedBitmapUseCase(imageUri) }
+    }
+
+    @Test
+    fun `when recreated after retaking photo then state is capture image`() = runTest {
+        captureAndLoadPhoto()
+        viewModel.onRetakePhoto()
+
+        val recreatedViewModel = buildViewModel()
+
+        assertEquals(CaptureAndCropImageScreenState.CaptureImage(imageUri), recreatedViewModel.screenState.value)
     }
 }

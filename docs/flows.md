@@ -87,7 +87,7 @@ Details ([`SearchBookViewModel`](../feature-searchbooks/src/main/java/com/srinik
 ## 3. Book info & add to shelf
 
 ```
-BookInfoScreen → BookInfoViewModel.getBookDetail(volumeId)
+BookInfoScreen → BookInfoViewModel init reads bookId from SavedStateHandle, loads once
   → BooksRepository.fetchBookInfo
        → BooksRemoteDataSource.getVolume(volumeId)  → Volume.asBook()
   → BooksRepository.doesBookExistInDb → BookDao.doesBookExist(bookId)   → canAddToShelf = !isInDb
@@ -111,7 +111,7 @@ Details ([`BookInfoViewModel`](../feature-searchbooks/src/main/java/com/sriniket
 ## 4. View highlights
 
 ```
-ViewHighlightsScreen → ViewHighlightsViewModel.getHighlights(bookId)
+ViewHighlightsScreen → ViewHighlightsViewModel init reads bookId from SavedStateHandle, collects once
   → HighlightsRepository.getAllHighlightsForBookFromDb(bookId): Flow<...>
       → HighlightDao.getAllHighlightsForBook(bookId): Flow<List<HighlightEntity>>
               (ORDER BY savedOnEpochMillis ASC, in SQL)
@@ -153,7 +153,8 @@ This is the most involved flow and spans two ViewModels and three navigation des
 CaptureAndCropImage(bookId)
   → CaptureAndCropImageScreen + CaptureAndCropImageViewModel
       imageUri = FileSource.createNewFile("<uuid>.jpg")
-                 (cacheDir file, exposed via FileProvider; stored in SavedStateHandle)
+                 (cacheDir file, exposed via FileProvider; stored in SavedStateHandle,
+                  along with whether the photo has been taken)
       state: CaptureImage → CropImage → ImageCapturedAndCropped
 ```
 
@@ -174,18 +175,22 @@ Steps ([`CaptureAndCropImageViewModel`](../feature-addhighlight/src/main/java/co
 3. **ImageCapturedAndCropped** — the screen invokes its `onImageCaptured(uri)` callback; the
    navigation layer ([`ProseAppScreen.kt`](../app/src/main/java/com/sriniketh/prose/ProseAppScreen.kt))
    navigates to `SaveHighlightFromUri(bookId, uri.toString())`, and Navigation Compose URL-encodes
-   the URI string for the type-safe route.
+   the URI string for the type-safe route. The callback runs in a `LaunchedEffect`, so recomposition
+   can't navigate twice, and the navigation pops `CaptureAndCropImage`, so Back from the editor returns
+   to `ViewHighlights(bookId)`.
 4. **Cleanup** — `onCleared()` always deletes the original photo, off Main, on a short-lived
    `CoroutineScope(SupervisorJob() + ioDispatcher)` (since `viewModelScope` is already cancelled by the
    time `onCleared()` runs). The cropped file is handed off to the next screen, which deletes it after
    OCR.
+5. **Process death** — if the photo had already been taken, the recreated ViewModel reloads it and
+   resumes at `CropImage` instead of relaunching the camera.
 
 ### 5b. OCR & save
 
 ```
 SaveHighlightFromUri(bookId, uri)
-  → EditAndSaveHighlightScreen(uri) + EditAndSaveHighlightViewModel
-      processImageForHighlightText(uri):
+  → EditAndSaveHighlightScreen + EditAndSaveHighlightViewModel
+      init reads uri from SavedStateHandle, then once:
         → TextAnalyzer.analyzeImage(uri)        (ML Kit on-device Latin OCR)
         → visionText.text.replace("\n", " ")    → editable highlightText
         finally → FileSource.deleteFile(uri)     (delete the temp image, wrapped in
@@ -205,6 +210,8 @@ Details:
   wraps the callback-based ML Kit recognizer in `suspendCancellableCoroutine` and closes the
   recognizer on cancellation. OCR runs fully on-device.
 - OCR failure → `image_processing_failure` snackbar; the temp file is deleted in `finally` either way.
+- The recognized text and every edit are saved as a draft in `SavedStateHandle`. If a draft exists when
+  the ViewModel is created, it is restored and OCR is skipped, because the image is already deleted.
 - A new highlight gets a random `UUID` and the current time as epoch millis (formatting for display
   happens later, at the view-highlights UI edge, via `FormatHighlightTimestampUseCase`).
 
@@ -212,15 +219,15 @@ Details:
 
 ```
 SaveHighlightFromHighlightId(bookId, highlightId)
-  → EditAndSaveHighlightViewModel.loadHighlightText(highlightId)
+  → EditAndSaveHighlightViewModel init reads highlightId from SavedStateHandle, loads once
       → HighlightsRepository.loadHighlightFromDb → HighlightDao.getHighlightById
   ← prefilled text + screen title switches to "edit"; original savedOnEpochMillis is preserved
 [save] → updateHighlight(bookId, text, highlightId)   (same UUID → REPLACE updates the row)
 ```
 
 The same [`EditAndSaveHighlightViewModel`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/EditAndSaveHighlightViewModel.kt)
-serves both new and edit cases. For edits, `savedOnEpochMillis` is retained so the original capture time
-is not overwritten, and the existing `highlightId` makes the REPLACE insert an update.
+serves both new and edit cases. For edits, `savedOnEpochMillis` is retained in `SavedStateHandle` so the
+original capture time is not overwritten, even after process death, and the existing `highlightId` makes the REPLACE insert an update.
 
 ---
 
