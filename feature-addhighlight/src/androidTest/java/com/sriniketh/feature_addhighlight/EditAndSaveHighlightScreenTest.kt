@@ -17,6 +17,7 @@ import com.sriniketh.feature_addhighlight.fakes.FakeDateTimeSource
 import com.sriniketh.feature_addhighlight.fakes.FakeFileSource
 import com.sriniketh.feature_addhighlight.fakes.FakeHighlightsRepository
 import com.sriniketh.feature_addhighlight.fakes.FakeTextAnalyzer
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,7 +43,8 @@ class EditAndSaveHighlightScreenTest {
         textAnalyzer = textAnalyzer,
         highlightsRepository = highlightsRepository,
         fileSource = FakeFileSource(),
-        savedStateHandle = SavedStateHandle(mapOf(navArg))
+        savedStateHandle = SavedStateHandle(mapOf(navArg)),
+        ioDispatcher = Dispatchers.IO
     )
 
     @Test
