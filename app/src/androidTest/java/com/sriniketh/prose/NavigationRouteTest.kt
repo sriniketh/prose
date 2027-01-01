@@ -51,6 +51,9 @@ class NavigationRouteTest {
         composeTestRule.waitForIdle()
     }
 
+    private fun currentStringArgument(key: String): String? =
+        navController.currentBackStackEntry!!.arguments!!.getString(key)
+
     @Test
     fun startDestinationIsBookshelf() {
         setUpNavGraph()
@@ -84,6 +87,7 @@ class NavigationRouteTest {
             "book-info-42",
             navController.currentBackStackEntry!!.toRoute<BookInfo>().bookId
         )
+        assertEquals("book-info-42", currentStringArgument("bookId"))
     }
 
     @Test
@@ -96,6 +100,7 @@ class NavigationRouteTest {
             "book-99",
             navController.currentBackStackEntry!!.toRoute<ViewHighlights>().bookId
         )
+        assertEquals("book-99", currentStringArgument("bookId"))
     }
 
     @Test
@@ -119,6 +124,7 @@ class NavigationRouteTest {
         val route = navController.currentBackStackEntry!!.toRoute<SaveHighlightFromHighlightId>()
         assertEquals("book-1", route.bookId)
         assertEquals("highlight-2", route.highlightId)
+        assertEquals("highlight-2", currentStringArgument("highlightId"))
     }
 
     @Test
@@ -131,6 +137,7 @@ class NavigationRouteTest {
         val route = navController.currentBackStackEntry!!.toRoute<SaveHighlightFromUri>()
         assertEquals("book-3", route.bookId)
         assertEquals(uri, route.uri)
+        assertEquals(uri, currentStringArgument("uri"))
     }
 }
 

@@ -4,6 +4,7 @@ import com.sriniketh.core_data.HighlightsRepository
 import com.sriniketh.core_models.book.Highlight
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -14,6 +15,7 @@ class FakeHighlightsRepository : HighlightsRepository {
     var shouldFailAfterEmittingHighlights = false
     val bookIdsCollected = mutableListOf<String>()
     var deletedHighlightId: String? = null
+    var deleteDelayMillis = 0L
 
     val fakeHighlightSavedOnDateTime: LocalDateTime = LocalDateTime.of(2023, 1, 1, 12, 0)
 
@@ -47,6 +49,7 @@ class FakeHighlightsRepository : HighlightsRepository {
 
     override suspend fun deleteHighlightFromDb(highlightId: String): Result<Unit> {
         deletedHighlightId = highlightId
+        delay(deleteDelayMillis)
         return if (shouldDeleteHighlightFromDbThrowException) {
             Result.failure(RuntimeException("Delete highlight failed"))
         } else {

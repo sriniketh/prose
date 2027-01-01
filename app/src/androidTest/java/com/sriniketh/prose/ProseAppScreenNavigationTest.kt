@@ -28,6 +28,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.sriniketh.core_db.BookDatabase
 import com.sriniketh.core_db.entity.BookEntity
 import com.sriniketh.core_db.entity.HighlightEntity
+import com.sriniketh.core_db.migrations.MIGRATION_1_2
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -71,7 +72,9 @@ private class SeededBookRule : ExternalResource() {
 
     private fun withDatabase(action: suspend (BookDatabase) -> Unit) {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val database = Room.databaseBuilder(context, BookDatabase::class.java, BOOK_DATABASE_NAME).build()
+        val database = Room.databaseBuilder(context, BookDatabase::class.java, BOOK_DATABASE_NAME)
+            .addMigrations(MIGRATION_1_2)
+            .build()
         try {
             runBlocking { action(database) }
         } finally {

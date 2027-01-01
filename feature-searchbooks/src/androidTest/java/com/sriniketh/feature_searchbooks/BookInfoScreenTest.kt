@@ -384,7 +384,7 @@ class BookInfoScreenTest {
     }
 
     @Test
-    fun whenLoadFailsThenErrorSnackbarIsShownFromScreen() {
+    fun whenLoadFailsThenRetryLoadsTheBookFromScreen() {
         val fakeBooksRepository = FakeBooksRepository().apply {
             shouldFetchBookInfoThrowException = true
         }
@@ -407,6 +407,12 @@ class BookInfoScreenTest {
             timeoutMillis = 5_000
         )
         composeTestRule.onNodeWithText("Error loading book details.").assertIsDisplayed()
+
+        fakeBooksRepository.shouldFetchBookInfoThrowException = false
+        composeTestRule.onNodeWithTag("BookInfoRetryButton").performClick()
+
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Test Title"), timeoutMillis = 5_000)
+        composeTestRule.onNodeWithTag("BookInfoErrorState").assertDoesNotExist()
     }
 
     @Test

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -64,6 +66,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -254,136 +259,182 @@ internal fun ViewHighlights(
             Box(
                 modifier = Modifier.fillMaxSize()
             ) {
-                Text(
-                    modifier = Modifier.align(Alignment.Center),
-                    text = stringResource(id = R.string.no_highlights_text),
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                if (uiState.errorMessage != null) {
+                    HighlightsLoadError(
+                        modifier = Modifier.align(Alignment.Center),
+                        errorMessage = uiState.errorMessage,
+                        onRetry = { onAction(ViewHighlightsAction.OnRetryLoadHighlights) }
+                    )
+                } else {
+                    Text(
+                        modifier = Modifier.align(Alignment.Center),
+                        text = stringResource(id = R.string.no_highlights_text),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
             }
         } else {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(contentPadding)
-                    .testTag("HighlightsList"),
-                state = lazyListState
             ) {
-                items(uiState.highlights, key = { it.id }) { highlightUiState ->
-                    var showDeleteDialog by remember { mutableStateOf(false) }
-                    if (showDeleteDialog) {
-                        DeleteHighlightAlertDialog(
-                            onConfirm = {
-                                onAction(ViewHighlightsAction.OnDeleteHighlight(highlightUiState.id))
-                            },
-                            hideDeleteDialog = { showDeleteDialog = false }
-                        )
-                    }
-
-                    var expandDropDownMenu by remember { mutableStateOf(false) }
-                    val shortenHighlightText = remember(highlightUiState.text) { highlightUiState.text.length > 250 }
-                    val clipboardLabel = stringResource(id = R.string.clipboard_highlight_label)
-                    val clipboardData = remember(clipboardLabel, highlightUiState.text) {
-                        ClipData.newPlainText(clipboardLabel, highlightUiState.text)
-                    }
-                    var isHighlightTextExpanded by remember { mutableStateOf(false) }
-                    val highlightText = if (shortenHighlightText && !isHighlightTextExpanded) {
-                        highlightUiState.text.take(250) + " ..."
-                    } else {
-                        highlightUiState.text
-                    }
-
-                    Row(
+                if (uiState.errorMessage != null) {
+                    HighlightsLoadError(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp)
-                            .animateContentSize()
-                            .clickable {
-                                if (shortenHighlightText) {
-                                    isHighlightTextExpanded = true
-                                }
-                            },
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            SelectionContainer {
-                                Text(
-                                    modifier = Modifier.padding(6.dp),
-                                    text = highlightText,
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                            }
-                            Text(
-                                modifier = Modifier.padding(6.dp),
-                                text = stringResource(
-                                    id = R.string.highlight_item_saved_on_template,
-                                    highlightUiState.savedOn
-                                ),
-                                style = MaterialTheme.typography.bodySmall
+                            .padding(12.dp),
+                        errorMessage = uiState.errorMessage,
+                        onRetry = { onAction(ViewHighlightsAction.OnRetryLoadHighlights) }
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("HighlightsList"),
+                    state = lazyListState
+                ) {
+                    items(uiState.highlights, key = { it.id }) { highlightUiState ->
+                        var showDeleteDialog by remember { mutableStateOf(false) }
+                        if (showDeleteDialog) {
+                            DeleteHighlightAlertDialog(
+                                onConfirm = {
+                                    onAction(ViewHighlightsAction.OnDeleteHighlight(highlightUiState.id))
+                                },
+                                hideDeleteDialog = { showDeleteDialog = false }
                             )
                         }
-                        Box(
+
+                        var expandDropDownMenu by remember { mutableStateOf(false) }
+                        val shortenHighlightText = remember(highlightUiState.text) {
+                            highlightUiState.text.length > 250
+                        }
+                        val clipboardLabel = stringResource(id = R.string.clipboard_highlight_label)
+                        val clipboardData = remember(clipboardLabel, highlightUiState.text) {
+                            ClipData.newPlainText(clipboardLabel, highlightUiState.text)
+                        }
+                        var isHighlightTextExpanded by remember { mutableStateOf(false) }
+                        val highlightText = if (shortenHighlightText && !isHighlightTextExpanded) {
+                            highlightUiState.text.take(250) + " ..."
+                        } else {
+                            highlightUiState.text
+                        }
+
+                        Row(
                             modifier = Modifier
-                                .wrapContentSize(Alignment.TopStart)
-                                .align(Alignment.Top)
+                                .fillMaxWidth()
+                                .padding(12.dp)
+                                .animateContentSize()
+                                .clickable {
+                                    if (shortenHighlightText) {
+                                        isHighlightTextExpanded = true
+                                    }
+                                },
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            IconButton(onClick = { expandDropDownMenu = true }) {
-                                Icon(
-                                    painter = painterResource(com.sriniketh.core_design.R.drawable.ic_more_vert),
-                                    contentDescription = "Options Menu"
+                            Column(modifier = Modifier.weight(1f)) {
+                                SelectionContainer {
+                                    Text(
+                                        modifier = Modifier.padding(6.dp),
+                                        text = highlightText,
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                }
+                                Text(
+                                    modifier = Modifier.padding(6.dp),
+                                    text = stringResource(
+                                        id = R.string.highlight_item_saved_on_template,
+                                        highlightUiState.savedOn
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                             }
-                            DropdownMenu(
-                                modifier = Modifier.clickable { expandDropDownMenu = true },
-                                expanded = expandDropDownMenu,
-                                onDismissRequest = { expandDropDownMenu = false }
+                            Box(
+                                modifier = Modifier
+                                    .wrapContentSize(Alignment.TopStart)
+                                    .align(Alignment.Top)
                             ) {
-                                DropdownMenuItem(
-                                    modifier = Modifier.testTag("HighlightMenuItemCopy"),
-                                    text = {
-                                        Text(
-                                            text = stringResource(id = R.string.highlight_menu_item_copy),
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                    },
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            clipboard.setClipEntry(clipboardData.toClipEntry())
+                                IconButton(onClick = { expandDropDownMenu = true }) {
+                                    Icon(
+                                        painter = painterResource(com.sriniketh.core_design.R.drawable.ic_more_vert),
+                                        contentDescription = "Options Menu"
+                                    )
+                                }
+                                DropdownMenu(
+                                    modifier = Modifier.clickable { expandDropDownMenu = true },
+                                    expanded = expandDropDownMenu,
+                                    onDismissRequest = { expandDropDownMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        modifier = Modifier.testTag("HighlightMenuItemCopy"),
+                                        text = {
+                                            Text(
+                                                text = stringResource(id = R.string.highlight_menu_item_copy),
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        },
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                clipboard.setClipEntry(clipboardData.toClipEntry())
+                                            }
+                                            expandDropDownMenu = false
                                         }
-                                        expandDropDownMenu = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    modifier = Modifier.testTag("HighlightMenuItemEdit"),
-                                    text = {
-                                        Text(
-                                            text = stringResource(id = R.string.highlight_menu_item_edit),
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                    },
-                                    onClick = {
-                                        onAction(ViewHighlightsAction.OnEditHighlight(highlightUiState.id))
-                                        expandDropDownMenu = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    modifier = Modifier.testTag("HighlightMenuItemDelete"),
-                                    text = {
-                                        Text(
-                                            text = stringResource(id = R.string.highlight_menu_item_delete),
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                    },
-                                    onClick = {
-                                        showDeleteDialog = true
-                                        expandDropDownMenu = false
-                                    }
-                                )
+                                    )
+                                    DropdownMenuItem(
+                                        modifier = Modifier.testTag("HighlightMenuItemEdit"),
+                                        text = {
+                                            Text(
+                                                text = stringResource(id = R.string.highlight_menu_item_edit),
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        },
+                                        onClick = {
+                                            onAction(ViewHighlightsAction.OnEditHighlight(highlightUiState.id))
+                                            expandDropDownMenu = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        modifier = Modifier.testTag("HighlightMenuItemDelete"),
+                                        text = {
+                                            Text(
+                                                text = stringResource(id = R.string.highlight_menu_item_delete),
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        },
+                                        onClick = {
+                                            showDeleteDialog = true
+                                            expandDropDownMenu = false
+                                        }
+                                    )
+                                }
                             }
                         }
+                        HorizontalDivider(modifier = Modifier.fillMaxWidth())
                     }
-                    HorizontalDivider(modifier = Modifier.fillMaxWidth())
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HighlightsLoadError(@StringRes errorMessage: Int, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            text = stringResource(id = errorMessage),
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Button(
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .testTag("HighlightsRetryButton"),
+            onClick = onRetry
+        ) {
+            Text(text = stringResource(id = R.string.highlights_retry_button))
         }
     }
 }

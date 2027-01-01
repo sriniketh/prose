@@ -67,3 +67,32 @@ fun ViewHighlightsEmpty() {
         )
     }
 }
+
+@PreviewTest
+@ScreenStatePreviews
+@Composable
+fun ViewHighlightsError() {
+    AppTheme {
+        ViewHighlights(
+            uiState = ViewHighlightsUIState(errorMessage = R.string.gethighlights_error_message),
+            bookId = "book",
+            onAction = {}
+        )
+    }
+}
+
+@PreviewTest
+@ScreenStatePreviews
+@Composable
+fun ViewHighlightsErrorWithHighlights() {
+    AppTheme {
+        ViewHighlights(
+            uiState = ViewHighlightsUIState(
+                errorMessage = R.string.gethighlights_error_message,
+                highlights = highlights
+            ),
+            bookId = "book",
+            onAction = {}
+        )
+    }
+}
