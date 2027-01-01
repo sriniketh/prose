@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -79,14 +80,30 @@ class BookInfoViewModelTest {
         fakeBooksRepository.shouldFetchBookInfoThrowException = true
 
         val viewModel = buildViewModel()
-        viewModel.effects.test {
-            assertEquals(
-                BookInfoEffect.ShowMessage(R.string.book_info_load_error_message),
-                awaitItem()
-            )
-        }
+        advanceUntilIdle()
 
-        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(
+            BookInfoUiState(errorMessage = R.string.book_info_load_error_message),
+            viewModel.uiState.value
+        )
+    }
+
+    @Test
+    fun `when load is retried after a failure then error is cleared and book is loaded`() = runTest {
+        fakeBooksRepository.shouldFetchBookInfoThrowException = true
+        val viewModel = buildViewModel()
+        advanceUntilIdle()
+        fakeBooksRepository.shouldFetchBookInfoThrowException = false
+
+        viewModel.retryLoadBookDetail()
+        assertEquals(BookInfoUiState(isLoading = true), viewModel.uiState.value)
+        advanceUntilIdle()
+
+        val loadedState = viewModel.uiState.value
+        assertFalse(loadedState.isLoading)
+        assertNull(loadedState.errorMessage)
+        assertEquals("Test Title", loadedState.book?.title)
+        assertEquals(listOf("test-volume-id", "test-volume-id"), fakeBooksRepository.volumeIdsFetched)
     }
 
     @Test

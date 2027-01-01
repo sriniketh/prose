@@ -27,7 +27,7 @@ class BookInfoViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _uiState: MutableStateFlow<BookInfoUiState> =
-        MutableStateFlow(BookInfoUiState(isLoading = true))
+        MutableStateFlow(BookInfoUiState())
     internal val uiState: StateFlow<BookInfoUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<BookInfoEffect>(Channel.BUFFERED)
@@ -35,11 +35,20 @@ class BookInfoViewModel @Inject constructor(
 
     private var currentBook: Book? = null
 
+    private val volumeId: String = checkNotNull(savedStateHandle[BOOK_ID_ARG])
+
     init {
-        loadBookDetail(volumeId = checkNotNull(savedStateHandle[BOOK_ID_ARG]))
+        loadBookDetail()
     }
 
-    private fun loadBookDetail(volumeId: String) {
+    fun retryLoadBookDetail() {
+        loadBookDetail()
+    }
+
+    private fun loadBookDetail() {
+        _uiState.update { state ->
+            state.copy(isLoading = true, errorMessage = null)
+        }
         viewModelScope.launch {
             val result = booksRepository.fetchBookInfo(volumeId)
             if (result.isSuccess) {
@@ -55,9 +64,11 @@ class BookInfoViewModel @Inject constructor(
                 }
             } else if (result.isFailure) {
                 _uiState.update { state ->
-                    state.copy(isLoading = false)
+                    state.copy(
+                        isLoading = false,
+                        errorMessage = R.string.book_info_load_error_message
+                    )
                 }
-                _effects.trySend(BookInfoEffect.ShowMessage(R.string.book_info_load_error_message))
             }
         }
     }
@@ -105,6 +116,7 @@ class BookInfoViewModel @Inject constructor(
 
 data class BookInfoUiState(
     val isLoading: Boolean = false,
+    @StringRes val errorMessage: Int? = null,
     val book: BookInfoUiData? = null,
     val canAddToShelf: Boolean = false
 )

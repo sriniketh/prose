@@ -154,8 +154,9 @@ Timber using the `T.logTag()` extension
 ([`LogExtensions.kt`](../core-platform/src/main/java/com/sriniketh/core_platform/LogExtensions.kt))
 and surfaced to the user in one of two ways. ViewModels branch on `result.isSuccess` /
 `result.isFailure`.
-- **Persistent error state** — the bookshelf load and book search set a `@StringRes errorMessage` in
-  their UI state, and the screen shows it with a Retry button until the next attempt.
+- **Persistent error state** — the bookshelf, book search, book info, and highlights loads set a
+  `@StringRes errorMessage` in their UI state, and the screen shows it with a Retry button until the
+  next attempt.
 - **`ShowMessage` effect** — every other failure shows a one-shot snackbar.
 
 ---
@@ -209,8 +210,15 @@ Navigation Compose with **type-safe `@Serializable` routes** (Navigation 2.8+ pa
 [`ProseAppScreen.kt`](../app/src/main/java/com/sriniketh/prose/ProseAppScreen.kt) via
 `composable<RouteType> { ... }`. The start destination is the `Bookshelf` route object. Navigation
 is done with route instances (`navController.navigate(ViewHighlights(bookId))`); arguments are read
-with `backStackEntry.toRoute<RouteType>()` — a missing/mismatched arg fails loudly instead of
-silently becoming `""`.
+in two ways:
+- `ProseAppScreen` uses `backStackEntry.toRoute<RouteType>()`, which fails loudly on a missing or
+  mismatched arg.
+- ViewModels read `SavedStateHandle` by property name, so renaming a route property means changing the
+  ViewModel's key too. `BookInfoViewModel` and `ViewHighlightsViewModel` throw if `bookId` is missing.
+  `EditAndSaveHighlightViewModel` serves two routes, so a missing `uri` or `highlightId` is not an
+  error there: it opens an empty editor.
+  [`NavigationRouteTest`](../app/src/androidTest/java/com/sriniketh/prose/NavigationRouteTest.kt)
+  checks that each route still delivers the keys the ViewModels read.
 
 | Route type | Screen | Args |
 |-------|--------|------|
@@ -225,9 +233,9 @@ silently becoming `""`.
 Notes:
 - The image `uri` is carried as a plain `String` route arg; Navigation Compose handles the
   URL-encoding/decoding for type-safe routes, so no manual `encodeUri`/`decodeUri` round-trip is
-  needed. `ProseAppScreen` converts it back to a `Uri` with `String.toUri()` at the destination.
+  needed. `EditAndSaveHighlightViewModel` converts it back to a `Uri` with `String.toUri()`.
 - `popBackStack`/`getBackStackEntry` also take route instances
-  (`popBackStack(ViewHighlights(bookId), inclusive = false)`), so route renames are compile-time
+  (`popBackStack(ViewHighlights(bookId), inclusive = false)`), so route type renames are compile-time
   checked rather than silent runtime string mismatches.
 - Cross-screen results use `savedStateHandle` on a back-stack entry. Adding a book sets
   `BOOKSHELF_SHOW_ADDED_MESSAGE` on the bookshelf entry, then pops back to it; the bookshelf

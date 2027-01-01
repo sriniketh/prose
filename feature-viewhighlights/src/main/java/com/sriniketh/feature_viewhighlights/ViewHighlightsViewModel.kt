@@ -14,6 +14,7 @@ import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,33 +33,43 @@ class ViewHighlightsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _highlightsUIStateFlow: MutableStateFlow<ViewHighlightsUIState> =
-        MutableStateFlow(ViewHighlightsUIState(isLoading = true))
+        MutableStateFlow(ViewHighlightsUIState())
     internal val highlightsUIStateFlow: StateFlow<ViewHighlightsUIState> =
         _highlightsUIStateFlow.asStateFlow()
 
     private val _effects = Channel<ViewHighlightsEffect>(Channel.BUFFERED)
     internal val effects: Flow<ViewHighlightsEffect> = _effects.receiveAsFlow()
 
+    private val bookId: String = checkNotNull(savedStateHandle[BOOK_ID_ARG])
+    private var loadHighlightsJob: Job? = null
+
     init {
-        loadHighlights(bookId = checkNotNull(savedStateHandle[BOOK_ID_ARG]))
+        loadHighlights()
     }
 
-    private fun loadHighlights(bookId: String) {
-        viewModelScope.launch {
+    private fun loadHighlights() {
+        loadHighlightsJob?.cancel()
+        _highlightsUIStateFlow.update { state ->
+            state.copy(isLoading = true, errorMessage = null)
+        }
+        loadHighlightsJob = viewModelScope.launch {
             highlightsRepository.getAllHighlightsForBookFromDb(bookId).collect { result ->
                 if (result.isSuccess) {
                     val highlights = result.getOrThrow()
                     _highlightsUIStateFlow.update { state ->
                         state.copy(
                             isLoading = false,
+                            errorMessage = null,
                             highlights = highlights.map { it.asHighlightUIState() }.toImmutableList()
                         )
                     }
                 } else if (result.isFailure) {
                     _highlightsUIStateFlow.update { state ->
-                        state.copy(isLoading = false)
+                        state.copy(
+                            isLoading = false,
+                            errorMessage = R.string.gethighlights_error_message
+                        )
                     }
-                    _effects.trySend(ViewHighlightsEffect.ShowMessage(R.string.gethighlights_error_message))
                 }
             }
         }
@@ -81,6 +92,10 @@ class ViewHighlightsViewModel @Inject constructor(
                 deleteHighlight(action.highlightId)
             }
 
+            ViewHighlightsAction.OnRetryLoadHighlights -> {
+                loadHighlights()
+            }
+
             else -> Unit
         }
     }
@@ -91,10 +106,10 @@ class ViewHighlightsViewModel @Inject constructor(
                 state.copy(isLoading = true)
             }
             val result = highlightsRepository.deleteHighlightFromDb(highlightId)
+            _highlightsUIStateFlow.update { state ->
+                state.copy(isLoading = false)
+            }
             if (result.isFailure) {
-                _highlightsUIStateFlow.update { state ->
-                    state.copy(isLoading = false)
-                }
                 _effects.trySend(ViewHighlightsEffect.ShowMessage(R.string.delete_error_message))
             }
         }
@@ -133,6 +148,7 @@ class ViewHighlightsViewModel @Inject constructor(
 
 internal data class ViewHighlightsUIState(
     val isLoading: Boolean = false,
+    @StringRes val errorMessage: Int? = null,
     val highlights: ImmutableList<HighlightUIState> = persistentListOf()
 )
 
@@ -142,6 +158,7 @@ internal sealed interface ViewHighlightsAction {
     data object OnBackPressed : ViewHighlightsAction
     data object OnCameraPermissionDenied : ViewHighlightsAction
     data object OnCameraPermissionGranted : ViewHighlightsAction
+    data object OnRetryLoadHighlights : ViewHighlightsAction
     data class OnEditHighlight(val highlightId: String) : ViewHighlightsAction
     data class OnExportHighlights(val bookId: String) : ViewHighlightsAction
     data class OnDeleteHighlight(val highlightId: String) : ViewHighlightsAction

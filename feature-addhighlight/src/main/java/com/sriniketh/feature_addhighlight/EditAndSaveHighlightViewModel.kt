@@ -10,13 +10,16 @@ import com.sriniketh.core_data.HighlightsRepository
 import com.sriniketh.core_models.book.Highlight
 import com.sriniketh.core_platform.DateTimeSource
 import com.sriniketh.core_platform.FileSource
+import com.sriniketh.core_platform.dagger.IoDispatcher
 import com.sriniketh.core_platform.logTag
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +28,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 @HiltViewModel
@@ -34,7 +36,8 @@ class EditAndSaveHighlightViewModel @Inject constructor(
     private val textAnalyzer: TextAnalyzer,
     private val highlightsRepository: HighlightsRepository,
     private val fileSource: FileSource,
-    private val savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
     private val _uiState: MutableStateFlow<EditAndSaveHighlightUiState> =
@@ -94,10 +97,6 @@ class EditAndSaveHighlightViewModel @Inject constructor(
                 _effects.trySend(
                     EditAndSaveHighlightEffect.ShowMessage(R.string.image_processing_failure_error_message)
                 )
-            } finally {
-                withContext(NonCancellable) {
-                    fileSource.deleteFile(uri)
-                }
             }
         }
     }
@@ -176,6 +175,14 @@ class EditAndSaveHighlightViewModel @Inject constructor(
                     state.copy(isLoading = false)
                 }
                 _effects.trySend(EditAndSaveHighlightEffect.ShowMessage(R.string.save_highlight_error_message))
+            }
+        }
+    }
+
+    override fun onCleared() {
+        savedStateHandle.get<String>(IMAGE_URI_ARG)?.let { imageUri ->
+            CoroutineScope(SupervisorJob() + ioDispatcher).launch {
+                fileSource.deleteFile(imageUri.toUri())
             }
         }
     }

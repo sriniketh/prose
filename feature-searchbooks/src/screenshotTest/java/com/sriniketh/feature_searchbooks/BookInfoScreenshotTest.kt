@@ -57,3 +57,15 @@ fun BookInfoLoading() {
         )
     }
 }
+
+@PreviewTest
+@ScreenStatePreviews
+@Composable
+fun BookInfoError() {
+    AppTheme {
+        BookInfo(
+            uiState = BookInfoUiState(errorMessage = R.string.book_info_load_error_message),
+            goBack = {}
+        )
+    }
+}

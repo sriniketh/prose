@@ -1,7 +1,9 @@
 package com.sriniketh.feature_searchbooks
 
 import android.text.Html
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +44,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -92,7 +98,8 @@ fun BookInfoScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         goBack = { goBack() },
-        onAddToShelf = { viewModel.addBookToShelf() }
+        onAddToShelf = { viewModel.addBookToShelf() },
+        onRetry = { viewModel.retryLoadBookDetail() }
     )
 }
 
@@ -103,7 +110,8 @@ internal fun BookInfo(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
     goBack: () -> Unit,
-    onAddToShelf: () -> Unit = {}
+    onAddToShelf: () -> Unit = {},
+    onRetry: () -> Unit = {}
 ) {
     val scrollBehavior = run { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }.let { remember { it } }
     Scaffold(
@@ -133,7 +141,39 @@ internal fun BookInfo(
             )
         }
 
+        if (uiState.errorMessage != null) {
+            BookInfoLoadError(errorMessage = uiState.errorMessage, onRetry = onRetry)
+        }
+
         BookInfoLayout(uiState, contentPadding)
+    }
+}
+
+@Composable
+private fun BookInfoLoadError(@StringRes errorMessage: Int, onRetry: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("BookInfoErrorState")
+    ) {
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                text = stringResource(id = errorMessage),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Button(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .testTag("BookInfoRetryButton"),
+                onClick = onRetry
+            ) {
+                Text(text = stringResource(id = R.string.book_info_retry_button))
+            }
+        }
     }
 }
 

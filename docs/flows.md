@@ -101,6 +101,9 @@ BookInfoScreen → BookInfoViewModel init reads bookId from SavedStateHandle, lo
 Details ([`BookInfoViewModel`](../feature-searchbooks/src/main/java/com/sriniketh/feature_searchbooks/BookInfoViewModel.kt)):
 - `canAddToShelf` is computed up front so an already-saved book can't be added twice (DB insert also
   uses `IGNORE` as a safety net).
+- A failed fetch sets `BookInfoUiState.errorMessage`, which the screen shows with a **Retry** button.
+  There is no error snackbar. Retry calls `retryLoadBookDetail()`, which clears the error and fetches
+  again. A failed add to shelf still shows a snackbar.
 - On success the screen emits `NavigateToBookshelf`. The navigation layer
   ([`ProseAppScreen.kt`](../app/src/main/java/com/sriniketh/prose/ProseAppScreen.kt)) sets
   `BOOKSHELF_SHOW_ADDED_MESSAGE = true` on the bookshelf back-stack entry and pops back to it — that
@@ -118,9 +121,15 @@ ViewHighlightsScreen → ViewHighlightsViewModel init reads bookId from SavedSta
   ← FormatHighlightTimestampUseCase(savedOnEpochMillis) → HighlightUIState list
 ```
 
+DB errors map to `Result.failure` and end the repository's flow. The ViewModel sets
+`ViewHighlightsUIState.errorMessage`, and the screen shows it with a **Retry** button: above the
+highlights if some are already on screen, otherwise in place of the empty text. There is no error
+snackbar. Retry dispatches `OnRetryLoadHighlights`, which clears the error and collects the flow again.
+
 Actions are dispatched through `processAction(ViewHighlightsAction)`
 ([`ViewHighlightsViewModel`](../feature-viewhighlights/src/main/java/com/sriniketh/feature_viewhighlights/ViewHighlightsViewModel.kt)):
-- **Delete** → `HighlightsRepository.deleteHighlightFromDb` → `HighlightDao.deleteHighlightById(id)`.
+- **Delete** → `HighlightsRepository.deleteHighlightFromDb` → `HighlightDao.deleteHighlightById(id)`. The
+  progress bar is cleared when the delete returns; the row disappears with the next flow emission.
 - **Export** → see flow 6.
 - **Camera permission** → gated by local Composable state in
   [`CameraPermissionGate`](../feature-viewhighlights/src/main/java/com/sriniketh/feature_viewhighlights/CameraPermissionGate.kt),
@@ -180,10 +189,11 @@ Steps ([`CaptureAndCropImageViewModel`](../feature-addhighlight/src/main/java/co
    to `ViewHighlights(bookId)`.
 4. **Cleanup** — `onCleared()` always deletes the original photo, off Main, on a short-lived
    `CoroutineScope(SupervisorJob() + ioDispatcher)` (since `viewModelScope` is already cancelled by the
-   time `onCleared()` runs). The cropped file is handed off to the next screen, which deletes it after
-   OCR.
-5. **Process death** — if the photo had already been taken, the recreated ViewModel reloads it and
-   resumes at `CropImage` instead of relaunching the camera.
+   time `onCleared()` runs). The cropped file is handed off to the editor, which deletes it when the
+   editor is closed (see 5b).
+5. **Process death** — if the camera had already returned the photo, the recreated ViewModel reloads it
+   and resumes at `CropImage`. If the app is killed while the camera is still in front, the camera opens
+   again, even if the photo was taken.
 
 ### 5b. OCR & save
 
@@ -193,9 +203,6 @@ SaveHighlightFromUri(bookId, uri)
       init reads uri from SavedStateHandle, then once:
         → TextAnalyzer.analyzeImage(uri)        (ML Kit on-device Latin OCR)
         → visionText.text.replace("\n", " ")    → editable highlightText
-        finally → FileSource.deleteFile(uri)     (delete the temp image, wrapped in
-                                                    withContext(NonCancellable) since it's suspend
-                                                    and must still run even if cancelled)
 
 [user edits text, taps save]
   → saveHighlight(bookId, text)
@@ -203,15 +210,21 @@ SaveHighlightFromUri(bookId, uri)
           → HighlightDao.insertHighlight(highlight.asHighlightEntity())  (onConflict = REPLACE)
       savedOnEpochMillis = DateTimeSource.now().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
   → Effect.HighlightSaved → goBack to ViewHighlights(bookId)
+
+[editor leaves the back stack, by saving or pressing Back]
+  → onCleared() → FileSource.deleteFile(uri)     (delete the temp image)
 ```
 
 Details:
 - [`TextAnalyzer`](../feature-addhighlight/src/main/java/com/sriniketh/feature_addhighlight/TextAnalyzer.kt)
   wraps the callback-based ML Kit recognizer in `suspendCancellableCoroutine` and closes the
   recognizer on cancellation. OCR runs fully on-device.
-- OCR failure → `image_processing_failure` snackbar; the temp file is deleted in `finally` either way.
+- OCR failure → `image_processing_failure` snackbar.
 - The recognized text and every edit are saved as a draft in `SavedStateHandle`. If a draft exists when
-  the ViewModel is created, it is restored and OCR is skipped, because the image is already deleted.
+  the ViewModel is created, it is restored and OCR is skipped.
+- The cropped image is kept until `onCleared()`, not deleted after OCR. If OCR finishes in the background,
+  after the saved state was captured, the draft is lost when the process is killed, and the restored
+  editor runs OCR on the image again.
 - A new highlight gets a random `UUID` and the current time as epoch millis (formatting for display
   happens later, at the view-highlights UI edge, via `FormatHighlightTimestampUseCase`).
 

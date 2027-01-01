@@ -145,7 +145,7 @@ Hilt is used throughout. Modules that contribute bindings keep their `@Module` c
 
 ### Navigation
 
-Navigation Compose with type-safe `@Serializable` routes defined in `app/src/main/java/com/sriniketh/prose/Navigation.kt`. The `ProseAppScreen` composable sets up the NavHost with all destinations. Screen arguments are passed as route properties (e.g., `ViewHighlights(bookId)`) and read with `toRoute()`.
+Navigation Compose with type-safe `@Serializable` routes defined in `app/src/main/java/com/sriniketh/prose/Navigation.kt`. The `ProseAppScreen` composable sets up the NavHost with all destinations. Screen arguments are passed as route properties (e.g., `ViewHighlights(bookId)`). `ProseAppScreen` reads them with `toRoute()`; ViewModels read them from `SavedStateHandle` by property name, so renaming a route property means changing the ViewModel's key too.
 
 ### Key Libraries
 

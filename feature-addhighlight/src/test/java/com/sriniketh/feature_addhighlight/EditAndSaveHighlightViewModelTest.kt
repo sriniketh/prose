@@ -2,6 +2,7 @@ package com.sriniketh.feature_addhighlight
 
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.sriniketh.feature_addhighlight.fakes.FakeDateTimeSource
 import com.sriniketh.feature_addhighlight.fakes.FakeFileSource
@@ -37,10 +38,11 @@ class EditAndSaveHighlightViewModelTest {
     private lateinit var fakeFileSource: FakeFileSource
     private lateinit var viewModel: EditAndSaveHighlightViewModel
     private val imageUri = mockk<Uri>()
+    private val testDispatcher = StandardTestDispatcher()
 
     @Before
     fun setup() {
-        Dispatchers.setMain(StandardTestDispatcher())
+        Dispatchers.setMain(testDispatcher)
         fakeDateTimeSource = FakeDateTimeSource()
         fakeTextAnalyzer = FakeTextAnalyzer()
         fakeHighlightsRepository = FakeHighlightsRepository()
@@ -63,7 +65,8 @@ class EditAndSaveHighlightViewModelTest {
         textAnalyzer = fakeTextAnalyzer,
         highlightsRepository = fakeHighlightsRepository,
         fileSource = fakeFileSource,
-        savedStateHandle = savedStateHandle
+        savedStateHandle = savedStateHandle,
+        ioDispatcher = testDispatcher
     )
 
     private fun newHighlightSavedState() = SavedStateHandle(mapOf("uri" to IMAGE_URI))
@@ -220,7 +223,7 @@ class EditAndSaveHighlightViewModelTest {
     }
 
     @Test
-    fun `when created with an image uri then image is analyzed once and deleted`() = runTest {
+    fun `when created with an image uri then image is analyzed once and kept`() = runTest {
         fakeTextAnalyzer.textToReturn = "Line one\nLine two\nLine three"
 
         val captureViewModel = buildViewModel(newHighlightSavedState())
@@ -236,11 +239,11 @@ class EditAndSaveHighlightViewModelTest {
             captureViewModel.uiState.value
         )
         assertEquals(listOf(imageUri), fakeTextAnalyzer.analyzedUris)
-        assertEquals(listOf(imageUri), fakeFileSource.deletedUris)
+        assertEquals(emptyList<Uri>(), fakeFileSource.deletedUris)
     }
 
     @Test
-    fun `when image analysis fails then error is shown and image is deleted`() = runTest {
+    fun `when image analysis fails then error is shown and image is kept`() = runTest {
         fakeTextAnalyzer.shouldThrowException = true
 
         val captureViewModel = buildViewModel(newHighlightSavedState())
@@ -252,7 +255,55 @@ class EditAndSaveHighlightViewModelTest {
             )
         }
         assertFalse(captureViewModel.uiState.value.isLoading)
+        assertEquals(emptyList<Uri>(), fakeFileSource.deletedUris)
+    }
+
+    @Test
+    fun `when cleared after recognizing text then image is deleted`() = runTest {
+        val captureViewModel = buildViewModel(newHighlightSavedState())
+        advanceUntilIdle()
+
+        ViewModelStore().apply { put("key", captureViewModel) }.clear()
+        advanceUntilIdle()
+
         assertEquals(listOf(imageUri), fakeFileSource.deletedUris)
+    }
+
+    @Test
+    fun `when cleared after restoring a draft then image is deleted`() = runTest {
+        val savedStateHandle = newHighlightSavedState()
+        buildViewModel(savedStateHandle)
+        advanceUntilIdle()
+        val recreatedViewModel = buildViewModel(savedStateHandle)
+
+        ViewModelStore().apply { put("key", recreatedViewModel) }.clear()
+        advanceUntilIdle()
+
+        assertEquals(listOf(imageUri), fakeFileSource.deletedUris)
+    }
+
+    @Test
+    fun `when cleared while editing an existing highlight then nothing is deleted`() = runTest {
+        val editViewModel = buildViewModel(existingHighlightSavedState())
+        advanceUntilIdle()
+
+        ViewModelStore().apply { put("key", editViewModel) }.clear()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Uri>(), fakeFileSource.deletedUris)
+    }
+
+    @Test
+    fun `when recreated after recognizing text then text is kept and image is not analyzed again`() = runTest {
+        val savedStateHandle = newHighlightSavedState()
+        buildViewModel(savedStateHandle)
+        advanceUntilIdle()
+
+        val recreatedViewModel = buildViewModel(savedStateHandle)
+        advanceUntilIdle()
+
+        assertEquals("Fake analyzed text from image", recreatedViewModel.uiState.value.highlightText)
+        assertEquals(1, fakeTextAnalyzer.analyzedUris.size)
     }
 
     @Test

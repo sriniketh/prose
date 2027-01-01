@@ -52,6 +52,46 @@ class ViewHighlightsScreenTest {
     }
 
     @Test
+    fun whenLoadFailsWithNoHighlightsThenErrorReplacesEmptyMessageAndRetryIsDispatched() {
+        val actions = mutableListOf<ViewHighlightsAction>()
+
+        composeTestRule.setContent {
+            AppTheme {
+                ViewHighlights(
+                    uiState = ViewHighlightsUIState(errorMessage = R.string.gethighlights_error_message),
+                    bookId = "test-book-id",
+                    onAction = { actions.add(it) }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Error retrieving saved highlights.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No saved highlights").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("HighlightsRetryButton").performClick()
+        assertEquals(listOf<ViewHighlightsAction>(ViewHighlightsAction.OnRetryLoadHighlights), actions)
+    }
+
+    @Test
+    fun whenLoadFailsWithHighlightsShownThenErrorAndHighlightsAreDisplayed() {
+        composeTestRule.setContent {
+            AppTheme {
+                ViewHighlights(
+                    uiState = ViewHighlightsUIState(
+                        errorMessage = R.string.gethighlights_error_message,
+                        highlights = persistentListOf(createTestHighlightUIState(text = "Kept highlight"))
+                    ),
+                    bookId = "test-book-id",
+                    onAction = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Error retrieving saved highlights.").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("HighlightsRetryButton").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Kept highlight").assertIsDisplayed()
+    }
+
+    @Test
     fun whenHighlightsListIsNotEmptyThenEmptyMessageIsNotDisplayed() {
         val highlights = persistentListOf(createTestHighlightUIState())
         val uiState = ViewHighlightsUIState(highlights = highlights)
