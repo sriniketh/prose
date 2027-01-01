@@ -1,0 +1,47 @@
+package com.sriniketh.feature_viewhighlights.fakes
+
+import com.sriniketh.core_data.BooksRepository
+import com.sriniketh.core_models.book.Book
+import com.sriniketh.core_models.book.BookInfo
+import com.sriniketh.core_models.search.BookSearch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
+class FakeBooksRepository : BooksRepository {
+
+    var shouldGetBookFail = false
+
+    private val fakeBook = Book(
+        id = "test-book-id",
+        info = BookInfo(
+            title = "Test Title",
+            subtitle = null,
+            authors = listOf("Test Author"),
+            thumbnailLink = null,
+            publisher = null,
+            publishedDate = null,
+            description = null,
+            pageCount = null,
+            averageRating = null,
+            ratingsCount = null
+        )
+    )
+
+    override suspend fun searchForBooks(searchQuery: String): Result<BookSearch> = Result.failure(NotImplementedError())
+
+    override suspend fun fetchBookInfo(volumeId: String): Result<Book> = Result.failure(NotImplementedError())
+
+    override suspend fun insertBookIntoDb(book: Book): Result<Unit> = Result.success(Unit)
+
+    override suspend fun doesBookExistInDb(bookId: String): Boolean = true
+
+    override fun getAllSavedBooksFromDb(): Flow<Result<List<Book>>> = flowOf(Result.success(listOf(fakeBook)))
+
+    override suspend fun getBookByIdFromDb(bookId: String): Result<Book> = if (shouldGetBookFail) {
+        Result.failure(NoSuchElementException("Book not found"))
+    } else {
+        Result.success(fakeBook)
+    }
+
+    override suspend fun deleteBookFromDb(book: Book): Result<Unit> = Result.success(Unit)
+}
