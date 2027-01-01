@@ -28,3 +28,4 @@ ignore:
   - "**/hilt_aggregated_deps/**"
   - "**/dagger/**"
   - "**/di/**"
+  - "**/*Previews.kt"

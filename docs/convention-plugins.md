@@ -309,8 +309,8 @@ CI (`.github/workflows/build.yml`) uploads both to Codecov as separate flags —
 `connectedDebugAndroidTest` on) — which Codecov merges into one project view. The `jacocoVersion`
 catalog entry is the single source of truth both wiring paths read from, so it never drifts between
 the Android and JVM cases. [`codecov.yml`](../codecov.yml) at the repo root excludes generated code
-(Hilt, `R`, `BuildConfig`, DI modules) from the numbers and has both status checks (`project`,
-`patch`) turned off — reporting only, no merge gating, until real thresholds are chosen.
+(Hilt, `R`, `BuildConfig`, DI modules) and preview files from the numbers and has both status checks
+(`project`, `patch`) turned off — reporting only, no merge gating, until real thresholds are chosen.
 
 ### Excluding `@Preview` functions from coverage
 
@@ -335,28 +335,21 @@ internal fun BookshelfScreenSuccessPreview() { … }
 ```
 
 This was chosen over `classDirectories.exclude()` glob patterns: excludes operate at the whole-class
-level, and a preview function's `FooKt` class is frequently shared with a real production composable
-in the same file (`ProseTopAppBarKt` holds both `ProseTopAppBar` and `ProseTopAppBarPreview`) — a
-glob exclude would hide that production composable's real coverage too. The annotation filter instead
-removes only the annotated *method*, verified empirically (before/after `jacocoTestReport`/
-`createDebugAndroidTestCoverageReport` HTML+XML) on `Typography.kt` first: `TypographyKt` disappeared
-from the report entirely (it had exactly one method, and it was the annotated preview), while in a
-mixed file like `ProseTopAppBar.kt`, `ProseTopAppBarKt` kept its production `ProseTopAppBar` method
-at full coverage and only lost the `ProseTopAppBarPreview` method.
+level, and a `FooKt` class can hold both a preview and a real production composable, so a glob exclude
+would hide that composable's real coverage too. The annotation filter removes only the annotated
+*method*, verified empirically with before/after `jacocoTestReport` and
+`createDebugAndroidTestCoverageReport` HTML+XML.
 
-**Known residual gap:** the Compose compiler hoists a composable's non-capturing lambdas into a
-synthetic `ComposableSingletons$FooKt` class, shared by every composable in that file. That class's
-methods are never themselves annotated with `@GeneratedPreview` — only the enclosing source function
-is — so they still count as missed. All nine annotated previews are affected, because each one wraps
-its content in an `AppTheme { … }` lambda that gets hoisted. `Typography.kt`'s preview builds all of
-its UI inline, so although `TypographyKt` disappears from the report, its
-`ComposableSingletons$TypographyKt` entry stays. `ProseTopAppBarPreview` leaves its `AppTheme` body
-and its `title = { Text(…) }` lambda. The other seven delegate to a production composable, and leave
-the sample-data construction, that call, and the no-op callbacks.
+The annotation alone is not enough for previews. The Compose compiler hoists a composable's
+non-capturing lambdas into a synthetic `ComposableSingletons$FooKt` class shared by every composable in
+that file, and that class's methods never carry the annotation. Every preview wraps its content in an
+`AppTheme { … }` lambda that gets hoisted, so its sample data and callbacks would still count as missed.
 
-Excluding `ComposableSingletons$FooKt` wholesale via `classDirectories.exclude()` was
-considered and rejected for the same reason as above: that class also holds real, tested production
-lambdas (default parameter values, etc.) in every one of these files.
+Previews therefore live in their own file, named `<File>Previews.kt`, next to the composables they
+render (`BookshelfScreen.kt` and `BookshelfScreenPreviews.kt`). [`codecov.yml`](../codecov.yml) ignores
+`**/*Previews.kt`, which drops the hoisted lambdas without hiding any production lambda. The ignore
+applies to Codecov only: local `jacocoTestReport` and `createDebugAndroidTestCoverageReport` HTML still
+lists the hoisted preview lambdas.
 
 ---
 

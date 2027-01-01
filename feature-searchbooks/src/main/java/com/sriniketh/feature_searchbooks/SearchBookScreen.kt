@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,18 +43,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.sriniketh.core_design.ui.AnimationConstants
-import com.sriniketh.core_design.ui.GeneratedPreview
 import com.sriniketh.core_design.ui.components.gradientPlaceholder
 import com.sriniketh.core_design.ui.sharedBoundsTransition
-import com.sriniketh.core_design.ui.theme.AppTheme
 import com.sriniketh.core_platform.buildHttpsUri
-import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 fun SearchBookScreen(
@@ -263,46 +258,5 @@ internal fun SearchBook(
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
-    }
-}
-
-@GeneratedPreview
-@PreviewLightDark
-@Composable
-internal fun SearchBookScreenPreview() {
-    AppTheme {
-        Surface {
-            SearchBook(
-                uiState = BookSearchUiState(
-                    bookUiStates = persistentListOf(
-                        BookUiState(
-                            id = "some book id",
-                            title = "some book",
-                            subtitle = "some subtitle",
-                            authors = persistentListOf(""),
-                            thumbnailLink = null
-                        )
-                    )
-                ),
-                searchForBooks = {},
-                navigateToBookInfo = {},
-                resetSearch = {}
-            )
-        }
-    }
-}
-
-@PreviewLightDark
-@Composable
-internal fun SearchBookScreenErrorPreview() {
-    AppTheme {
-        Surface {
-            SearchBook(
-                uiState = BookSearchUiState(errorMessage = R.string.search_error_message),
-                searchForBooks = {},
-                navigateToBookInfo = {},
-                resetSearch = {}
-            )
-        }
     }
 }

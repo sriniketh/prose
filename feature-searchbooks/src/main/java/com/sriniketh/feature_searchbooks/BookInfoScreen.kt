@@ -49,7 +49,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -57,13 +56,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
-import com.sriniketh.core_design.ui.GeneratedPreview
 import com.sriniketh.core_design.ui.components.NavigationBack
 import com.sriniketh.core_design.ui.components.ProseTopAppBar
 import com.sriniketh.core_design.ui.components.gradientPlaceholder
-import com.sriniketh.core_design.ui.theme.AppTheme
 import com.sriniketh.core_platform.buildHttpsUri
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 
 @Composable
@@ -338,46 +334,6 @@ private fun BookInfoScreenTitle(uiState: BookInfoUiState) {
             style = MaterialTheme.typography.headlineMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@GeneratedPreview
-@PreviewLightDark
-@Composable
-internal fun BookInfoScreenPreview() {
-    AppTheme {
-        BookInfo(
-            uiState = BookInfoUiState(
-                book = BookInfoUiData(
-                    title = "some really really really long title",
-                    authors = persistentListOf("author 1, author 2"),
-                    thumbnailLink = "https://picsum.photos/200/300",
-                    publisher = "some publisher",
-                    publishedDate = "23rd January 2021",
-                    description = "some description that's repeated again and again so that we have this " +
-                        "long piece of text. " +
-                        "some description that's repeated again and again so that we have this " +
-                        "long piece of text.",
-                    pageCount = 215,
-                    averageRating = 4.3,
-                    ratingsCount = 1227
-                ),
-                canAddToShelf = true
-            ),
-            goBack = {}
-        )
-    }
-}
-
-@GeneratedPreview
-@PreviewLightDark
-@Composable
-internal fun BookInfoScreenLoadingPreview() {
-    AppTheme {
-        BookInfo(
-            uiState = BookInfoUiState(isLoading = true),
-            goBack = {}
         )
     }
 }
