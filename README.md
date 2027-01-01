@@ -1,4 +1,5 @@
 [![build](https://github.com/sriniketh/prose/actions/workflows/build.yml/badge.svg)](https://github.com/sriniketh/prose/actions/workflows/build.yml)
+[![codecov](https://codecov.io/gh/sriniketh/prose/graph/badge.svg?token=UVOBLTOOOA)](https://codecov.io/gh/sriniketh/prose)
 
 # ![App icon](docs/images/app-icon.png) Prose
 
