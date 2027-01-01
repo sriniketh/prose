@@ -162,7 +162,7 @@ Navigation Compose with type-safe `@Serializable` routes defined in `app/src/mai
 - Use `StandardTestDispatcher()` with `Dispatchers.setMain()` for coroutine tests
 - Fake implementations live in `src/test/.../fakes/` directories
 - **MockK** is available for mocking
-- Annotate every `@Preview`/`@PreviewLightDark` function in `src/main` with `@GeneratedPreview` (from `core-design`) so it doesn't count against coverage. Screenshot tests don't need it. See `docs/convention-plugins.md#excluding-preview-functions-from-coverage`
+- Put every `@Preview`/`@PreviewLightDark` function in `src/main` in a `<File>Previews.kt` file next to the composable it renders, and annotate it with `@GeneratedPreview` (from `core-design`), so it doesn't count against coverage. Screenshot tests don't need it. See `docs/convention-plugins.md#excluding-preview-functions-from-coverage`
 - Screenshot tests use Compose Preview Screenshot Testing (the deprecated standalone plugin, since AGP is below 9.5). They live in `src/screenshotTest/java/` as `@PreviewTest` composables that render a screen's stateless composable with a fixed UI state. Reference PNGs are committed under `src/screenshotTestDebug/reference/`. Use the `core-design` multi-preview annotations: `@ScreenSizePreviews` + `@ScreenVariantPreviews` for the main state, `@ScreenStatePreviews` for the others. See `docs/convention-plugins.md#screenshot-tests`
 
 ### Version Catalog

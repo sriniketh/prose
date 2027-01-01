@@ -32,17 +32,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.sriniketh.core_design.ui.GeneratedPreview
 import com.sriniketh.core_design.ui.components.NavigationBack
 import com.sriniketh.core_design.ui.components.ProseTopAppBar
-import com.sriniketh.core_design.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
 @Composable
@@ -228,21 +225,5 @@ internal fun EditAndSaveHighlight(
                 }
             }
         }
-    }
-}
-
-@GeneratedPreview
-@PreviewLightDark
-@Composable
-internal fun EditAndSaveHighlightPreview() {
-    AppTheme {
-        EditAndSaveHighlight(
-            uiState = EditAndSaveHighlightUiState(
-                highlightText = "This is a highlight text"
-            ),
-            updateHighlightText = {},
-            saveHighlight = {},
-            goBack = {}
-        )
     }
 }
