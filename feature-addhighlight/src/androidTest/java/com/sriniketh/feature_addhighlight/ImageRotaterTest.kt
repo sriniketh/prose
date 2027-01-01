@@ -22,8 +22,8 @@ class ImageRotaterTest {
     private val sourceWidth = 4
     private val sourceHeight = 2
 
-    private fun writeTestImage(fileName: String, orientation: Int?): Uri {
-        val bitmap = Bitmap.createBitmap(sourceWidth, sourceHeight, Bitmap.Config.ARGB_8888)
+    private fun writeTestImage(fileName: String, orientation: Int?, width: Int = sourceWidth): Uri {
+        val bitmap = Bitmap.createBitmap(width, sourceHeight, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.BLACK)
         bitmap.setPixel(0, 0, Color.RED)
 
@@ -102,22 +102,18 @@ class ImageRotaterTest {
     }
 
     @Test
-    fun whenRotate90AndRotate270ThenContentEndsUpInDifferentCorners() {
-        val rotated90 = ImageRotater.getRotatedBitmap(
-            context,
-            writeTestImage("rotate90_vs_270_a.png", ExifInterface.ORIENTATION_ROTATE_90)
-        )
-        val rotated270 = ImageRotater.getRotatedBitmap(
-            context,
-            writeTestImage("rotate90_vs_270_b.png", ExifInterface.ORIENTATION_ROTATE_270)
+    fun whenImageIsLargerThanTargetThenBitmapIsDownsampledAndRotated() {
+        val uri = writeTestImage(
+            fileName = "large_rotate90.png",
+            orientation = ExifInterface.ORIENTATION_ROTATE_90,
+            width = ImageRotater.TARGET_LONG_EDGE_PX * 2
         )
 
-        assertNotNull(rotated90)
-        assertNotNull(rotated270)
-        assertEquals(Color.RED, rotated90!!.getPixel(rotated90.width - 1, 0))
-        assertEquals(Color.RED, rotated270!!.getPixel(0, rotated270.height - 1))
-        assertEquals(Color.BLACK, rotated90.getPixel(0, rotated90.height - 1))
-        assertEquals(Color.BLACK, rotated270.getPixel(rotated270.width - 1, 0))
+        val rotated = ImageRotater.getRotatedBitmap(context, uri)
+
+        assertNotNull(rotated)
+        assertEquals(sourceHeight / 2, rotated!!.width)
+        assertEquals(ImageRotater.TARGET_LONG_EDGE_PX, rotated.height)
     }
 
     @Test
@@ -130,10 +126,19 @@ class ImageRotaterTest {
     }
 
     @Test
-    fun whenImageUriIsMalformedThenNullIsReturned() {
-        val invalidUri = Uri.parse("content://com.sriniketh.feature_addhighlight.unknown.provider/missing")
+    fun whenFileIsNotADecodableImageThenNullIsReturned() {
+        val file = File(context.cacheDir, "not_an_image.png").apply { writeText("not an image") }
 
-        val rotated = ImageRotater.getRotatedBitmap(context, invalidUri)
+        val rotated = ImageRotater.getRotatedBitmap(context, Uri.fromFile(file))
+
+        assertNull(rotated)
+    }
+
+    @Test
+    fun whenImageUriProviderIsUnknownThenNullIsReturned() {
+        val unknownProviderUri = Uri.parse("content://com.sriniketh.feature_addhighlight.unknown.provider/missing")
+
+        val rotated = ImageRotater.getRotatedBitmap(context, unknownProviderUri)
 
         assertNull(rotated)
     }

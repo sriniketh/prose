@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sriniketh.core_design.ui.theme.AppTheme
@@ -16,6 +17,7 @@ import com.sriniketh.feature_addhighlight.fakes.FakeDateTimeSource
 import com.sriniketh.feature_addhighlight.fakes.FakeFileSource
 import com.sriniketh.feature_addhighlight.fakes.FakeHighlightsRepository
 import com.sriniketh.feature_addhighlight.fakes.FakeTextAnalyzer
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -267,9 +269,14 @@ class EditAndSaveHighlightScreenTest {
     }
 
     @Test
-    fun whenCaptureFlowSaveSucceedsThenGoBackIsInvoked() {
+    fun whenCaptureFlowSaveSucceedsThenHighlightIsStoredAndGoBackIsInvoked() {
         val fakeTextAnalyzer = FakeTextAnalyzer().apply { textToReturn = "Recognized highlight text" }
-        val viewModel = createViewModel(capturedImageNavArg, textAnalyzer = fakeTextAnalyzer)
+        val fakeHighlightsRepository = FakeHighlightsRepository()
+        val viewModel = createViewModel(
+            capturedImageNavArg,
+            textAnalyzer = fakeTextAnalyzer,
+            highlightsRepository = fakeHighlightsRepository
+        )
         var goBackCalled = false
 
         composeTestRule.setContent {
@@ -288,6 +295,9 @@ class EditAndSaveHighlightScreenTest {
         composeTestRule.onNodeWithTag("SaveHighlightButton").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) { goBackCalled }
         assertTrue(goBackCalled)
+        val insertedHighlight = fakeHighlightsRepository.insertedHighlight
+        assertEquals("book-id", insertedHighlight?.bookId)
+        assertEquals("Recognized highlight text", insertedHighlight?.text)
     }
 
     @Test
@@ -363,8 +373,9 @@ class EditAndSaveHighlightScreenTest {
     }
 
     @Test
-    fun whenEditFlowUpdateSucceedsThenGoBackIsInvoked() {
-        val viewModel = createViewModel(highlightIdNavArg)
+    fun whenEditFlowUpdateSucceedsThenExistingHighlightIsUpdatedAndGoBackIsInvoked() {
+        val fakeHighlightsRepository = FakeHighlightsRepository()
+        val viewModel = createViewModel(highlightIdNavArg, highlightsRepository = fakeHighlightsRepository)
         var goBackCalled = false
 
         composeTestRule.setContent {
@@ -381,8 +392,13 @@ class EditAndSaveHighlightScreenTest {
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithText("Test highlight text").fetchSemanticsNodes().isNotEmpty()
         }
+        composeTestRule.onNodeWithTag("AddHighlightTextField").performTextReplacement("Edited text")
         composeTestRule.onNodeWithTag("SaveHighlightButton").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) { goBackCalled }
         assertTrue(goBackCalled)
+        val insertedHighlight = fakeHighlightsRepository.insertedHighlight
+        assertEquals("highlight-id", insertedHighlight?.id)
+        assertEquals("book-id", insertedHighlight?.bookId)
+        assertEquals("Edited text", insertedHighlight?.text)
     }
 }

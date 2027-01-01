@@ -7,11 +7,9 @@ import com.sriniketh.feature_addhighlight.TextAnalyzer
 class FakeTextAnalyzer : TextAnalyzer {
 
     var shouldThrowException = false
-    var analyzedUri: Uri? = null
     var textToReturn = "Fake analyzed text from image"
 
     override suspend fun analyzeImage(uri: Uri): Text {
-        analyzedUri = uri
         if (shouldThrowException) {
             throw RuntimeException("Text analysis failed")
         }
