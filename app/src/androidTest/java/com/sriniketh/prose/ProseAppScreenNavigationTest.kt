@@ -83,10 +83,12 @@ private class SeededBookRule : ExternalResource() {
     }
 }
 
-private class FakeCameraMonitor(private val context: Context) : Instrumentation.ActivityMonitor() {
+private class FakeCameraMonitor(private val context: Context, private val isCancelled: Boolean) :
+    Instrumentation.ActivityMonitor() {
 
     override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
         if (intent.action != MediaStore.ACTION_IMAGE_CAPTURE) return null
+        if (isCancelled) return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
         val outputUri = checkNotNull(IntentCompat.getParcelableExtra(intent, MediaStore.EXTRA_OUTPUT, Uri::class.java))
         val photo = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
         checkNotNull(context.contentResolver.openOutputStream(outputUri)).use { outputStream ->
@@ -157,49 +159,100 @@ class ProseAppScreenNavigationTest {
     }
 
     @Test
-    fun whenBackIsPressedFromTheEditorAfterCapturingThenViewHighlightsScreenIsDisplayed() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.CAMERA)
-        val fakeCameraMonitor = FakeCameraMonitor(context)
-        instrumentation.addMonitor(fakeCameraMonitor)
-        try {
-            openHighlightsOfSeededBook()
-            composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 10_000) {
-                composeTestRule.onAllNodes(hasContentDescription("Done cropping button") and isEnabled())
-                    .fetchSemanticsNodes().isNotEmpty()
-            }
-            composeTestRule.onNodeWithContentDescription("Done cropping button").performClick()
-            waitUntilEditorIsDisplayed()
+    fun whenBackIsPressedFromTheEditorAfterCapturingThenViewHighlightsScreenIsDisplayed() = withFakeCamera {
+        captureHighlightFromSeededBook()
 
-            pressBack()
+        pressBack()
 
-            composeTestRule.onNodeWithTag("AddHighlightTextField").assertDoesNotExist()
-            composeTestRule.onNodeWithText("Saved highlights").assertIsDisplayed()
-        } finally {
-            instrumentation.removeMonitor(fakeCameraMonitor)
+        composeTestRule.onNodeWithTag("AddHighlightTextField").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Saved highlights").assertIsDisplayed()
+    }
+
+    @Test
+    fun whenGoBackIsClickedInTheEditorAfterCapturingThenViewHighlightsScreenIsDisplayed() = withFakeCamera {
+        captureHighlightFromSeededBook()
+
+        composeTestRule.onNodeWithContentDescription("Go back").performClick()
+
+        composeTestRule.onNodeWithTag("AddHighlightTextField").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Saved highlights").assertIsDisplayed()
+    }
+
+    @Test
+    fun whenCameraIsCancelledThenViewHighlightsScreenIsDisplayedAgain() = withFakeCamera(isCancelled = true) {
+        openHighlightsOfSeededBook()
+
+        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule.onAllNodes(hasText("Saved highlights")).fetchSemanticsNodes().isNotEmpty()
         }
+        composeTestRule.onNodeWithText("Saved highlights").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("AddHighlightCropImageScreen").assertDoesNotExist()
+    }
+
+    @Test
+    fun whenEditedHighlightIsSavedThenViewHighlightsScreenShowsTheNewText() {
+        seededBookRule.seedHighlight("Original text")
+        openSeededHighlightInEditor("Original text")
+        composeTestRule.onNodeWithTag("AddHighlightTextField").performTextReplacement("Updated text")
+
+        composeTestRule.onNodeWithTag("SaveHighlightButton").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("AddHighlightTextField").fetchSemanticsNodes().isEmpty()
+        }
+        composeTestRule.onNodeWithText("Saved highlights").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Updated text").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Original text").assertDoesNotExist()
     }
 
     @Test
     fun whenActivityIsRecreatedWhileEditingAHighlightThenUnsavedEditsAreKept() {
         seededBookRule.seedHighlight("Original text")
-        openHighlightsOfSeededBook()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodes(hasText("Original text")).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeTestRule.onNodeWithContentDescription("Options Menu").performClick()
-        composeTestRule.onNodeWithTag("HighlightMenuItemEdit").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodes(hasText("Original text") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
-        }
-        waitUntilEditorIsDisplayed()
+        openSeededHighlightInEditor("Original text")
         composeTestRule.onNodeWithTag("AddHighlightTextField").performTextReplacement("Unsaved edit")
 
         composeTestRule.activityRule.scenario.recreate()
 
         composeTestRule.onNodeWithTag("AddHighlightTextField").assertTextEquals("Unsaved edit")
+    }
+
+    private fun withFakeCamera(isCancelled: Boolean = false, action: () -> Unit) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.CAMERA)
+        val fakeCameraMonitor = FakeCameraMonitor(context, isCancelled)
+        instrumentation.addMonitor(fakeCameraMonitor)
+        try {
+            action()
+        } finally {
+            instrumentation.removeMonitor(fakeCameraMonitor)
+        }
+    }
+
+    private fun captureHighlightFromSeededBook() {
+        openHighlightsOfSeededBook()
+        composeTestRule.onNodeWithContentDescription("Add highlight").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule.onAllNodes(hasContentDescription("Done cropping button") and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithContentDescription("Done cropping button").performClick()
+        waitUntilEditorIsDisplayed()
+    }
+
+    private fun openSeededHighlightInEditor(text: String) {
+        openHighlightsOfSeededBook()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithContentDescription("Options Menu").performClick()
+        composeTestRule.onNodeWithTag("HighlightMenuItemEdit").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitUntilEditorIsDisplayed()
     }
 
     private fun openHighlightsOfSeededBook() {
