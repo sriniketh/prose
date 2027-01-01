@@ -312,6 +312,12 @@ the Android and JVM cases. [`codecov.yml`](../codecov.yml) at the repo root excl
 (Hilt, `R`, `BuildConfig`, DI modules) from the numbers and has both status checks (`project`,
 `patch`) turned off — reporting only, no merge gating, until real thresholds are chosen.
 
+`codecov.yml` also sets `max_report_age: false`. CI restores `jacocoTestReport` from the Gradle build
+cache when a module's inputs haven't changed, and the restored XML keeps the session timestamp of the
+run that first produced it. By default Codecov rejects an upload whose timestamp is more than 12 hours
+old (`REPORT_EXPIRED`), which drops the whole `unittests` flag from the project number while CI stays
+green.
+
 ### Excluding `@Preview` functions from coverage
 
 JaCoCo ships a built-in bytecode filter (`AnnotationGeneratedFilter`, part of `org.jacoco.core`
